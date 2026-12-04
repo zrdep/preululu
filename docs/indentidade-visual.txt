@@ -1,0 +1,13 @@
+PREU LULU
+
+1- images/logo/      logo completa (SVG e PNG com fundo transparente)
+2- images/icone/     icone "PL" (SVG e PNG 512 / 192) - avatar, redes sociais, app
+3- images/favicon/   favicon "PL"
+             favicon.ico  -> 16, 32 e 48 px
+             favicon.svg  -> navegadores modernos
+
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+
+Cores: azul #2F8CFF | rosa #FF5FA2 | creme #FFF1D6 | marrom #24160F
