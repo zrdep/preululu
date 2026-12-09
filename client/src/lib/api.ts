@@ -3,10 +3,12 @@ export interface User {
   username: string;
   initial: string;
   color: string;
+  avatarTexture: string | null;
 }
 
 export interface Room {
   code: string;
+  name: string;
   inviteToken: string;
   creatorId: string;
 }
@@ -20,6 +22,7 @@ export interface ChatMessage {
 
 export interface SavedRoomSummary {
   code: string;
+  name: string;
   creatorId: string;
   updatedAt: number;
   imageUrl: string | null;
@@ -130,10 +133,20 @@ export async function fetchMe(): Promise<{ user: User }> {
   return request('/api/auth/me');
 }
 
-export async function createRoomApi(): Promise<{ room: Room }> {
+export async function updateMyAvatar(payload: {
+  color: string;
+  textureDataUrl: string | null;
+}): Promise<{ user: User }> {
+  return request('/api/auth/avatar', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function createRoomApi(name = ''): Promise<{ room: Room }> {
   return request('/api/rooms', {
     method: 'POST',
-    body: JSON.stringify({}),
+    body: JSON.stringify({ name }),
   });
 }
 

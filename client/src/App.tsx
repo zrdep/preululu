@@ -540,6 +540,7 @@ export function App() {
             user={user}
             prefillCode={pendingInvite}
             onEnterRoom={enterRoom}
+            onUserUpdated={setUser}
             onLogout={handleLogout}
           />
         )}

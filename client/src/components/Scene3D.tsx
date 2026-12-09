@@ -307,7 +307,38 @@ interface PlayerOrbProps {
 
 function PlayerOrb({ member, targetPos, orbWorldPositionsRef }: PlayerOrbProps) {
   const groupRef = useRef<THREE.Group>(null);
+  const meshRef = useRef<THREE.Group>(null);
   const currentPos = useRef(new THREE.Vector3(targetPos.x, 0.48, targetPos.z));
+  const currentYaw = useRef(0);
+  const targetYaw = useRef(0);
+  const [avatarTex, setAvatarTex] = useState<THREE.Texture | null>(null);
+
+  useEffect(() => {
+    if (!member.avatarTexture) {
+      setAvatarTex((prev) => {
+        prev?.dispose();
+        return null;
+      });
+      return;
+    }
+    let active = true;
+    const loader = new THREE.TextureLoader();
+    loader.load(member.avatarTexture, (loaded) => {
+      if (!active) {
+        loaded.dispose();
+        return;
+      }
+      loaded.colorSpace = THREE.SRGBColorSpace;
+      loaded.needsUpdate = true;
+      setAvatarTex((prev) => {
+        prev?.dispose();
+        return loaded;
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [member.avatarTexture]);
 
   useEffect(() => {
     const map = orbWorldPositionsRef.current;
@@ -319,9 +350,30 @@ function PlayerOrb({ member, targetPos, orbWorldPositionsRef }: PlayerOrbProps) 
 
   useFrame((state, delta) => {
     if (!groupRef.current) return;
-    const lerpFactor = 1 - Math.exp(-10 * Math.min(delta, 0.05));
-    currentPos.current.x = THREE.MathUtils.lerp(currentPos.current.x, targetPos.x, lerpFactor);
-    currentPos.current.z = THREE.MathUtils.lerp(currentPos.current.z, targetPos.z, lerpFactor);
+    const dt = Math.min(delta, 0.05);
+    const lerpFactor = 1 - Math.exp(-10 * dt);
+
+    const prevX = currentPos.current.x;
+    const prevZ = currentPos.current.z;
+    currentPos.current.x = THREE.MathUtils.lerp(prevX, targetPos.x, lerpFactor);
+    currentPos.current.z = THREE.MathUtils.lerp(prevZ, targetPos.z, lerpFactor);
+
+    // Faz a bolinha virar a face FRENTE (+Z) na direção em que está andando
+    const moveDx = currentPos.current.x - prevX;
+    const moveDz = currentPos.current.z - prevZ;
+    if (Math.hypot(moveDx, moveDz) > 0.0025) {
+      targetYaw.current = Math.atan2(moveDx, moveDz);
+    }
+
+    if (meshRef.current) {
+      const diff = Math.atan2(
+        Math.sin(targetYaw.current - currentYaw.current),
+        Math.cos(targetYaw.current - currentYaw.current)
+      );
+      currentYaw.current += diff * (1 - Math.exp(-12 * dt));
+      meshRef.current.rotation.y = currentYaw.current;
+    }
+
     const bob = Math.sin(state.clock.elapsedTime * 2.4 + member.username.length) * 0.05;
     const y = 0.48 + bob;
     groupRef.current.position.set(currentPos.current.x, y, currentPos.current.z);
@@ -336,15 +388,29 @@ function PlayerOrb({ member, targetPos, orbWorldPositionsRef }: PlayerOrbProps) 
 
   return (
     <group ref={groupRef}>
-      {/* Bolinha 3D com a cor fixa do usuário (igual para todos na sala) */}
-      <mesh castShadow>
-        <sphereGeometry args={[0.22, 28, 28]} />
-        <meshStandardMaterial
-          color={member.color}
-          roughness={0.32}
-          metalness={0.14}
-        />
-      </mesh>
+      {/* Bolinha 3D com a cor fixa + camada transparente de pintura (se existir), virando na direção do movimento */}
+      <group ref={meshRef}>
+        <mesh castShadow>
+          <sphereGeometry args={[0.22, 32, 32]} />
+          <meshStandardMaterial
+            color={member.color}
+            roughness={0.32}
+            metalness={0.12}
+          />
+        </mesh>
+        {avatarTex && (
+          <mesh>
+            <sphereGeometry args={[0.222, 32, 32]} />
+            <meshStandardMaterial
+              map={avatarTex}
+              transparent
+              alphaTest={0.01}
+              roughness={0.36}
+              metalness={0.05}
+            />
+          </mesh>
+        )}
+      </group>
     </group>
   );
 }

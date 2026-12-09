@@ -6,12 +6,14 @@ import { type PublicUser } from './auth.js';
 
 export interface PublicRoom {
   code: string;
+  name: string;
   inviteToken: string;
   creatorId: string;
 }
 
 export interface SavedRoomSummary {
   code: string;
+  name: string;
   creatorId: string;
   updatedAt: number;
   imageUrl: string | null;
@@ -70,6 +72,7 @@ export interface PuzzleProposal {
 export function toPublicRoom(row: RoomRow): PublicRoom {
   return {
     code: row.code,
+    name: row.name || '',
     inviteToken: row.invite_token,
     creatorId: row.creator_id,
   };
@@ -317,17 +320,18 @@ export function findRoomByCode(code: string): RoomRow | undefined {
   return stmt.get(cleanCode) as RoomRow | undefined;
 }
 
-export function createRoom(creatorId: string): PublicRoom {
+export function createRoom(creatorId: string, name = ''): PublicRoom {
   const code = generateUniqueRoomCode();
+  const cleanName = name.trim().slice(0, 32);
   const inviteToken = crypto.randomBytes(12).toString('base64url');
   const now = Date.now();
 
   const stmt = db.prepare(
-    'INSERT INTO rooms (code, password_hash, invite_token, creator_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)'
+    'INSERT INTO rooms (code, name, password_hash, invite_token, creator_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
   );
-  stmt.run(code, '', inviteToken, creatorId, now, now);
+  stmt.run(code, cleanName, '', inviteToken, creatorId, now, now);
 
-  return { code, inviteToken, creatorId };
+  return { code, name: cleanName, inviteToken, creatorId };
 }
 
 export function touchRoom(code: string): void {
@@ -338,6 +342,7 @@ export function listSavedRoomsForUser(userId: string): SavedRoomSummary[] {
   const stmt = db.prepare(`
     SELECT
       r.code,
+      r.name,
       r.creator_id,
       r.updated_at,
       p.image_url,
@@ -352,6 +357,7 @@ export function listSavedRoomsForUser(userId: string): SavedRoomSummary[] {
   `);
   const rows = stmt.all(userId) as Array<{
     code: string;
+    name: string;
     creator_id: string;
     updated_at: number;
     image_url: string | null;
@@ -362,6 +368,7 @@ export function listSavedRoomsForUser(userId: string): SavedRoomSummary[] {
 
   return rows.map((r) => ({
     code: r.code,
+    name: r.name || '',
     creatorId: r.creator_id,
     updatedAt: r.updated_at,
     imageUrl: r.image_url,

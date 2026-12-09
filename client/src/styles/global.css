@@ -625,11 +625,17 @@ input {
   padding: 16px 20px;
 }
 
+.room-hud-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .room-hud-top {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
@@ -1469,6 +1475,271 @@ input {
   white-space: nowrap !important;
 }
 
+/* Botão de personalizar bolinha 3D na barra do Lobby */
+.user-customize-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px 5px 6px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-subtle);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.user-customize-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: var(--border-strong);
+}
+
+.user-customize-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+/* Editor 3D da Bolinha em Tela Cheia */
+.orb-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: #141419;
+  overflow: hidden;
+}
+
+.orb-full-canvas {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+}
+
+.orb-full-canvas.painting {
+  cursor: crosshair;
+}
+
+.orb-full-topbar {
+  position: fixed;
+  top: 18px;
+  left: 20px;
+  right: 20px;
+  z-index: 65;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.orb-back-btn {
+  cursor: pointer;
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: 600;
+  padding: 9px 16px;
+}
+
+.orb-back-btn:hover {
+  border-color: var(--border-strong);
+}
+
+.orb-top-actions {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.orb-top-btn {
+  padding: 9px 16px;
+  font-size: 0.9rem;
+  border-radius: var(--radius-pill);
+}
+
+.orb-side-dock {
+  position: fixed;
+  right: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 65;
+  width: 224px;
+  padding: 20px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  justify-items: center;
+}
+
+.swatch-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  cursor: pointer;
+  transition: transform 120ms ease, border-color 120ms ease;
+}
+
+.swatch-btn:hover {
+  transform: scale(1.1);
+}
+
+.swatch-btn.selected {
+  border-color: #fafafa;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35);
+}
+
+.orb-full-bottombar {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  z-index: 65;
+  pointer-events: none;
+}
+
+.orb-mode-bar {
+  pointer-events: auto;
+  display: inline-flex;
+  gap: 4px;
+  padding: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface-strong);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.orb-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border: none;
+  border-radius: var(--radius-pill);
+  padding: 9px 16px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.orb-mode-btn.active {
+  background: #fafafa;
+  color: #111115;
+}
+
+.orb-control-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.orb-control-label {
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.orb-control-val {
+  font-family: var(--font-display);
+  font-size: 0.84rem;
+  color: var(--text-primary);
+}
+
+.orb-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 75;
+  background: rgba(10, 10, 14, 0.78);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.orb-confirm-box {
+  width: 100%;
+  max-width: 310px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  text-align: center;
+}
+
+.orb-confirm-box p {
+  margin: 0;
+  font-size: 0.96rem;
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+
+.orb-confirm-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+@media (max-width: 780px) {
+  .orb-full-topbar {
+    top: 12px;
+    left: 12px;
+    right: 12px;
+  }
+
+  .orb-side-dock {
+    right: 12px;
+    left: 12px;
+    top: auto;
+    bottom: 76px;
+    transform: none;
+    width: auto;
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .swatch-grid {
+    grid-template-columns: repeat(8, 1fr);
+    gap: 6px;
+  }
+
+  .swatch-btn {
+    width: 26px;
+    height: 26px;
+  }
+
+  .orb-full-bottombar {
+    bottom: 14px;
+  }
+}
+
+@media (max-width: 1080px) {
+  .top-center-action {
+    position: static;
+    transform: none;
+    align-self: flex-start;
+  }
+}
+
 @media (max-width: 720px) {
   .lobby-grid,
   .saved-rooms-grid {
@@ -1492,7 +1763,57 @@ input {
     padding: 12px;
   }
 
+  /* Em telas menores/celular vertical, o botão de imagem entra no fluxo abaixo do topo sem sobrepor nada */
   .top-center-action {
-    top: 66px;
+    position: static;
+    transform: none;
+    align-self: flex-start;
+  }
+
+  .hud-pill {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    padding: 6px 10px;
+  }
+
+  .hud-right-group {
+    padding: 5px 7px 5px 8px;
+  }
+
+  /* Chat flutua centralizado/ancorado à direita sem ser empurrado pelo analógico */
+  .chat-panel {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: 70px;
+    width: auto;
+    max-width: none;
+    height: 52vh;
+    max-height: 420px;
+    z-index: 30;
+  }
+
+  .chat-toast {
+    position: fixed;
+    right: 12px;
+    bottom: 70px;
+    max-width: calc(100vw - 24px);
+    z-index: 30;
+  }
+
+  .mobile-joystick {
+    width: 118px;
+    height: 118px;
+  }
+
+  .mobile-joystick-knob {
+    width: 48px;
+    height: 48px;
+  }
+
+  .preview-float-card {
+    top: 170px;
+    left: 12px;
+    width: 196px;
   }
 }

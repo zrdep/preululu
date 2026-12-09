@@ -13,6 +13,7 @@ import {
   findUserByUsername,
   signSessionToken,
   toPublicUser,
+  updateUserAvatar,
   verifyPassword,
   verifySessionToken,
   type PublicUser,
@@ -131,6 +132,22 @@ app.get('/api/auth/me', requireAuth, (req: AuthRequest, res: Response) => {
   res.json({ user: req.user });
 });
 
+app.put('/api/auth/avatar', requireAuth, (req: AuthRequest, res: Response) => {
+  const { color, textureDataUrl } = req.body ?? {};
+  try {
+    const user = updateUserAvatar(req.user!.id, {
+      color: typeof color === 'string' ? color : undefined,
+      textureDataUrl:
+        textureDataUrl === null || typeof textureDataUrl === 'string'
+          ? textureDataUrl
+          : undefined,
+    });
+    res.json({ user });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Erro ao salvar avatar.' });
+  }
+});
+
 // --- Room routes ---
 
 app.get('/api/rooms/mine', requireAuth, (req: AuthRequest, res: Response) => {
@@ -139,7 +156,8 @@ app.get('/api/rooms/mine', requireAuth, (req: AuthRequest, res: Response) => {
 });
 
 app.post('/api/rooms', requireAuth, (req: AuthRequest, res: Response) => {
-  const room = createRoom(req.user!.id);
+  const name = typeof req.body?.name === 'string' ? req.body.name : '';
+  const room = createRoom(req.user!.id, name);
   res.status(201).json({ room });
 });
 

@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { DATA_DIR, db, type UserRow } from './db.js';
+import { DATA_DIR, UPLOADS_DIR, db, type UserRow } from './db.js';
 
 const AVATAR_PALETTE = [
   '#27272A', // Grafite
@@ -33,6 +33,7 @@ export interface PublicUser {
   username: string;
   initial: string;
   color: string;
+  avatarTexture: string | null;
 }
 
 export function getInitial(username: string): string {
@@ -47,6 +48,7 @@ export function toPublicUser(row: UserRow): PublicUser {
     username: row.username,
     initial: getInitial(row.username),
     color: row.avatar_color,
+    avatarTexture: row.avatar_texture ?? null,
   };
 }
 
@@ -139,5 +141,53 @@ export function createUser(username: string, password: string): PublicUser {
     username: cleanName,
     initial: getInitial(cleanName),
     color,
+    avatarTexture: null,
+  };
+}
+
+export function updateUserAvatar(
+  userId: string,
+  params: { color?: string; textureDataUrl?: string | null }
+): PublicUser {
+  const existing = findUserById(userId);
+  if (!existing) {
+    throw new Error('Usuário não encontrado.');
+  }
+
+  let nextColor = existing.avatar_color;
+  if (typeof params.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(params.color.trim())) {
+    nextColor = params.color.trim();
+  }
+
+  let nextTexture = existing.avatar_texture ?? null;
+  if (params.textureDataUrl === null) {
+    nextTexture = null;
+  } else if (typeof params.textureDataUrl === 'string' && params.textureDataUrl.length > 0) {
+    const match = params.textureDataUrl.match(/^data:image\/(png|webp);base64,([A-Za-z0-9+/=]+)$/);
+    if (!match) {
+      throw new Error('Textura de avatar inválida.');
+    }
+    const ext = match[1];
+    const buffer = Buffer.from(match[2], 'base64');
+    if (buffer.byteLength > 2 * 1024 * 1024) {
+      throw new Error('Textura muito grande.');
+    }
+    const filename = `avatar-${userId}-${Date.now()}.${ext}`;
+    fs.writeFileSync(path.join(UPLOADS_DIR, filename), buffer);
+    nextTexture = `/api/uploads/${filename}`;
+  }
+
+  db.prepare('UPDATE users SET avatar_color = ?, avatar_texture = ? WHERE id = ?').run(
+    nextColor,
+    nextTexture,
+    userId
+  );
+
+  return {
+    id: existing.id,
+    username: existing.username,
+    initial: getInitial(existing.username),
+    color: nextColor,
+    avatarTexture: nextTexture,
   };
 }

@@ -51,11 +51,19 @@ db.exec(`
   );
 `);
 
-// Migração segura caso a tabela rooms já exista sem a coluna updated_at
+// Migração segura caso as tabelas já existam sem as novas colunas
 const roomCols = db.prepare('PRAGMA table_info(rooms)').all() as Array<{ name: string }>;
 if (!roomCols.some((c) => c.name === 'updated_at')) {
   db.exec('ALTER TABLE rooms ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0');
   db.exec('UPDATE rooms SET updated_at = created_at WHERE updated_at = 0');
+}
+if (!roomCols.some((c) => c.name === 'name')) {
+  db.exec("ALTER TABLE rooms ADD COLUMN name TEXT NOT NULL DEFAULT ''");
+}
+
+const userCols = db.prepare('PRAGMA table_info(users)').all() as Array<{ name: string }>;
+if (!userCols.some((c) => c.name === 'avatar_texture')) {
+  db.exec('ALTER TABLE users ADD COLUMN avatar_texture TEXT');
 }
 
 export interface UserRow {
@@ -64,11 +72,13 @@ export interface UserRow {
   username_lower: string;
   password_hash: string;
   avatar_color: string;
+  avatar_texture: string | null;
   created_at: number;
 }
 
 export interface RoomRow {
   code: string;
+  name: string;
   password_hash: string;
   invite_token: string;
   creator_id: string;
