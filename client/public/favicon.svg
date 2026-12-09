@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="400" height="400">
+  <rect x="4" y="4" width="192" height="192" rx="40" fill="#111114" stroke="#27272A" stroke-width="8"/>
+  <g transform="translate(28 22) scale(0.78) rotate(-7 50 65)">
+    <path d="M8 6Q55 -4 82 10Q102 28 94 58Q84 86 50 82L51 124L10 128Z M47 32L47 56Q64 58 64 44Q64 31 47 32Z" fill="#FAFAFA" fill-rule="evenodd"/>
+  </g>
+  <g transform="translate(88 72) scale(0.78) rotate(6 50 65)">
+    <path d="M8 4L51 0L50 88L94 85L97 124L10 128Z" fill="#A1A1AA" fill-rule="evenodd"/>
+  </g>
+</svg>

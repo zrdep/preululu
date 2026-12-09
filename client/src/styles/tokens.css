@@ -1,0 +1,41 @@
+:root {
+  color-scheme: dark;
+
+  /* Paleta minimalista monocromática (grafite claro, chumbo e branco) */
+  --accent-primary: #fafafa;
+  --accent-primary-hover: #e4e4e7;
+  --accent-primary-ink: #111115;
+
+  --accent-secondary: #2e2e36;
+  --accent-secondary-hover: #3c3c46;
+
+  /* Superfícies escuras mais leves e legíveis */
+  --bg-void: #16161b;
+  --bg-surface: rgba(34, 34, 41, 0.92);
+  --bg-surface-strong: rgba(28, 28, 34, 0.95);
+  --bg-input: rgba(20, 20, 25, 0.9);
+
+  /* Bordas e tipografia */
+  --border-subtle: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.24);
+  --text-primary: #fafafa;
+  --text-muted: #b4b4be;
+  --text-subtle: #82828e;
+
+  /* Estados */
+  --error-color: #ef4444;
+  --error-bg: rgba(239, 68, 68, 0.14);
+  --success-color: #22c55e;
+  --success-bg: rgba(34, 197, 94, 0.16);
+
+  /* Tipografia sóbria e editorial */
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+
+  /* Geometria limpa */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+  --shadow-panel: 0 24px 60px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
