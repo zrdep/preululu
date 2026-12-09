@@ -1,8 +1,16 @@
 import { useState, type MutableRefObject } from 'react';
 import { Check, Copy, Link2, LogOut, X } from 'lucide-react';
-import { buildInviteUrl, type ChatMessage, type Room, type User } from '../lib/api';
+import {
+  buildInviteUrl,
+  type ChatMessage,
+  type PublicPuzzle,
+  type PuzzleProposal,
+  type Room,
+  type User,
+} from '../lib/api';
 import { AvatarStack } from './AvatarStack';
 import { MobileJoystick } from './MobileJoystick';
+import { PuzzleSetupOverlay } from './PuzzleSetupOverlay';
 import { RoomChat } from './RoomChat';
 import type { MoveVector } from './Scene3D';
 
@@ -11,8 +19,19 @@ interface RoomViewProps {
   currentUser: User;
   members: User[];
   messages: ChatMessage[];
+  puzzle: PublicPuzzle | null;
+  proposal: PuzzleProposal | null;
+  statusNotice: string | null;
   justCreated: boolean;
   moveVectorRef: MutableRefObject<MoveVector>;
+  onProposePuzzle: (payload: {
+    imageUrl: string;
+    imageWidth: number;
+    imageHeight: number;
+    cols: number;
+    rows: number;
+  }) => void;
+  onVoteProposal: (proposalId: string, approve: boolean) => void;
   onSendMessage: (text: string) => void;
   onLeaveRoom: () => void;
 }
@@ -22,8 +41,13 @@ export function RoomView({
   currentUser,
   members,
   messages,
+  puzzle,
+  proposal,
+  statusNotice,
   justCreated,
   moveVectorRef,
+  onProposePuzzle,
+  onVoteProposal,
   onSendMessage,
   onLeaveRoom,
 }: RoomViewProps) {
@@ -55,11 +79,19 @@ export function RoomView({
       {/* Topo: código da sala à esquerda; copiar convite + avatares à direita */}
       <div className="room-hud-top">
         <div className="hud-pill">
-          <img src="/icone-pl.svg" alt="Preu Lulu" style={{ width: 26, height: 26 }} />
+          <img src="/icone-pl.svg" alt="PreuLulu" style={{ width: 26, height: 26 }} />
           <span className="room-code-label">Sala</span>
-          <span className="room-code-badge" title="Código de 5 dígitos da sala">
+          <span className="room-code-badge" title="Código de convite da sala">
             {room.code}
           </span>
+          {puzzle && (
+            <>
+              <div className="hud-divider" />
+              <span className="room-code-label">
+                {puzzle.pieces.filter((p) => p.locked).length}/{puzzle.pieceCount} · {puzzle.progress}%
+              </span>
+            </>
+          )}
           <div className="hud-divider" />
           <button
             type="button"
@@ -77,7 +109,7 @@ export function RoomView({
             type="button"
             className={`btn-hud btn-hud-invite ${copied ? 'copied' : ''}`}
             onClick={handleCopyInvite}
-            title="Copiar link de convite para entrar direto na sala"
+            title="Copiar link de convite"
           >
             {copied ? <Check size={16} aria-hidden="true" /> : <Link2 size={16} aria-hidden="true" />}
             {copied ? 'Link copiado!' : 'Copiar convite'}
@@ -88,6 +120,24 @@ export function RoomView({
           <AvatarStack members={displayMembers} currentUserId={currentUser.id} />
         </div>
       </div>
+
+      {/* Botão de escolher imagem (topo central, só líder) ou modal de aprovação */}
+      <PuzzleSetupOverlay
+        roomCode={room.code}
+        isHost={currentUser.id === room.creatorId}
+        currentUser={currentUser}
+        members={displayMembers}
+        puzzle={puzzle}
+        proposal={proposal}
+        onProposePuzzle={onProposePuzzle}
+        onVoteProposal={onVoteProposal}
+      />
+
+      {statusNotice && (
+        <div className="status-notice" role="status">
+          {statusNotice}
+        </div>
+      )}
 
       {/* Rodapé: analógico no celular à esquerda + chat retrátil e notificação à direita */}
       <div className="room-hud-bottom">
