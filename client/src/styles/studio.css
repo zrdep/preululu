@@ -1,0 +1,484 @@
+/* ==========================================================================
+   Login + Lobby — dark minimalista (grafite, chumbo e branco)
+   Escopo: .studio-backdrop e .studio-stage (a sala 3D não é afetada).
+   ========================================================================== */
+
+:root {
+  --pl-surface: rgba(32, 32, 39, 0.82);
+  --pl-surface-solid: #202027;
+  --pl-edge: #0e0e12;
+  --pl-line: rgba(255, 255, 255, 0.09);
+  --pl-line-strong: rgba(255, 255, 255, 0.2);
+  --pl-white: #fafafa;
+  --pl-muted: #b4b4be;
+  --pl-subtle: #7c7c88;
+  --pl-input: rgba(14, 14, 18, 0.7);
+
+  --pl-logo-2: #a1a1aa;
+
+  /* Tons de cinza usados nas ilustrações */
+  --pl-tone-1: #3a3a43;
+  --pl-tone-2: #4c4c56;
+  --pl-tone-3: #66666f;
+  --pl-tone-4: #fafafa;
+
+  --pl-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ---------- Fundo ---------- */
+.studio-backdrop {
+  --px: 0;
+  --py: 0;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% -10%, #26262e 0%, transparent 70%),
+    #141418;
+}
+
+.studio-backdrop-pattern {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1.6px);
+  background-size: 22px 22px;
+}
+
+.studio-backdrop-glow {
+  background: radial-gradient(circle 360px at var(--mx) var(--my), rgba(255, 255, 255, 0.05), transparent 70%);
+}
+
+.studio-backdrop-vignette {
+  background: radial-gradient(ellipse at 50% 45%, transparent 40%, rgba(0, 0, 0, 0.55) 100%);
+}
+
+.studio-pieces {
+  position: absolute;
+  inset: 0;
+}
+
+.studio-piece {
+  position: absolute;
+  translate: calc(-50% + var(--px) * var(--depth) * -18px) calc(-50% + var(--py) * var(--depth) * -18px);
+  transition: translate 900ms cubic-bezier(0.22, 1, 0.36, 1);
+  opacity: calc(0.35 + var(--depth) * 0.4);
+  filter: blur(calc((1.3 - var(--depth)) * 2px));
+}
+
+.studio-piece-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+  transform: rotate(var(--rot));
+  filter: drop-shadow(0 14px 20px rgba(0, 0, 0, 0.5));
+  animation: pl-piece-float var(--dur) ease-in-out var(--delay) infinite;
+}
+
+/* Peças de fundo: grafite discreto com um fio de luz na borda */
+.studio-piece-svg path {
+  fill: #24242b;
+  stroke: rgba(255, 255, 255, 0.08);
+  stroke-width: 1;
+}
+
+@keyframes pl-piece-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(var(--rot));
+  }
+  50% {
+    transform: translateY(-14px) rotate(calc(var(--rot) + 6deg));
+  }
+}
+
+/* ---------- Base dos cards ---------- */
+.studio-stage .panel {
+  background: var(--pl-surface);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--pl-line);
+  border-radius: 22px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 24px 60px rgba(0, 0, 0, 0.5);
+}
+
+/* ---------- Inputs ---------- */
+.studio-stage .input {
+  background: var(--pl-input);
+  border: 1px solid var(--pl-line);
+  border-radius: 12px;
+}
+
+.studio-stage .input:focus {
+  border-color: rgba(255, 255, 255, 0.5);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.07);
+}
+
+/* ---------- Botões ---------- */
+.studio-stage .btn {
+  border-radius: 12px;
+}
+
+.studio-stage .btn-primary.btn-elevated {
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 10px 26px rgba(255, 255, 255, 0.1);
+}
+
+.studio-stage .btn-primary.btn-elevated:hover:not(:disabled) {
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 14px 32px rgba(255, 255, 255, 0.16);
+}
+
+.studio-stage .btn-primary svg {
+  transition: transform 200ms ease;
+}
+
+.studio-stage .btn-primary:hover:not(:disabled) svg {
+  transform: translateX(3px);
+}
+
+/* Botão "Entrar na sala" acende quando o código está completo */
+.studio-stage .lobby-card-join .btn-secondary:not(:disabled) {
+  background: var(--pl-white);
+  color: #111115;
+  border-color: transparent;
+}
+
+.studio-stage .lobby-card-join .btn-secondary:not(:disabled):hover {
+  background: #e4e4e7;
+}
+
+.studio-stage .lobby-card-join .btn-secondary:disabled {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.04);
+  border-color: var(--pl-line);
+  color: var(--pl-subtle);
+}
+
+.studio-stage .btn-ghost {
+  border-color: var(--pl-line);
+}
+
+/* ==========================================================================
+   Login
+   ========================================================================== */
+.studio-stage .auth-card {
+  max-width: 420px;
+  padding: 36px 32px 32px;
+}
+
+.studio-stage .brand-header {
+  margin-bottom: 24px;
+}
+
+.studio-stage .brand-logo {
+  width: 170px;
+  overflow: visible;
+}
+
+.brand-svg {
+  display: block;
+  overflow: visible;
+}
+
+.brand-letter {
+  transform-box: fill-box;
+  transform-origin: 50% 60%;
+  transition: transform 380ms var(--pl-spring);
+}
+
+.brand-svg:hover .brand-letter:hover {
+  transform: rotate(-8deg) scale(1.08);
+}
+
+.brand-svg.is-animated .brand-letter {
+  animation: pl-letter-drop 700ms var(--pl-spring) backwards;
+  animation-delay: calc(var(--i) * 65ms + 100ms);
+}
+
+@keyframes pl-letter-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-40px) rotate(-18deg) scale(0.7);
+  }
+  60% {
+    opacity: 1;
+  }
+}
+
+/* Abas com indicador deslizante */
+.studio-stage .segmented {
+  position: relative;
+  border-radius: 14px;
+  background: var(--pl-input);
+  border: 1px solid var(--pl-line);
+  margin-bottom: 22px;
+}
+
+.segmented-indicator {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 6px);
+  border-radius: 10px;
+  background: #34343d;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 8px rgba(0, 0, 0, 0.35);
+  transition: transform 360ms var(--pl-spring);
+}
+
+.segmented[data-active='register'] .segmented-indicator {
+  transform: translateX(calc(100% + 4px));
+}
+
+.studio-stage .segmented-btn {
+  position: relative;
+  z-index: 1;
+  transition: color 200ms ease;
+}
+
+.studio-stage .segmented-btn[aria-selected='true'] {
+  background: transparent;
+}
+
+.studio-stage .segmented-btn[aria-selected='false']:hover {
+  color: var(--pl-white);
+}
+
+/* ==========================================================================
+   Lobby
+   ========================================================================== */
+.studio-stage .lobby-shell {
+  max-width: 840px;
+  gap: 18px;
+}
+
+.studio-stage .lobby-topbar {
+  padding: 12px 14px 12px 22px;
+}
+
+.studio-stage .lobby-brand .brand-svg {
+  height: 38px;
+  width: auto;
+}
+
+/* Saudação */
+.lobby-hello {
+  padding: 8px 4px 0;
+}
+
+.lobby-hello h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(1.55rem, 3.2vw, 2.1rem);
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--pl-white);
+  overflow-wrap: anywhere;
+}
+
+.lobby-hello p {
+  margin: 6px 0 0;
+  color: var(--pl-subtle);
+  font-size: 0.98rem;
+}
+
+/* Cards */
+.studio-stage .lobby-grid {
+  gap: 18px;
+}
+
+.studio-stage .lobby-card {
+  padding: 26px 26px 24px;
+  gap: 20px;
+  min-height: 0;
+}
+
+.studio-stage .lobby-card-top {
+  gap: 12px;
+}
+
+.studio-stage .lobby-card p {
+  color: var(--pl-subtle);
+  font-size: 0.92rem;
+  max-width: 38ch;
+}
+
+.studio-stage .lobby-art-stage {
+  min-height: 128px;
+  padding: 6px 0 0;
+}
+
+/* Arte: peças que se encaixam */
+.snap-art {
+  width: 118px;
+  height: auto;
+  overflow: visible;
+}
+
+.snap-art-piece {
+  stroke: var(--pl-surface-solid);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.snap-art-slot {
+  fill: rgba(255, 255, 255, 0.02);
+  stroke: rgba(255, 255, 255, 0.22);
+  stroke-width: 1.4;
+  stroke-dasharray: 4 4;
+}
+
+.snap-art-loose {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: translate(14px, -16px) rotate(14deg);
+  filter: drop-shadow(0 10px 10px rgba(0, 0, 0, 0.5));
+  transition: transform 520ms var(--pl-spring), filter 300ms ease;
+}
+
+.lobby-card-create:hover .snap-art-loose,
+.lobby-card-create:focus-within .snap-art-loose {
+  transform: none;
+  filter: drop-shadow(0 0 0 rgba(0, 0, 0, 0));
+}
+
+/* Arte: bolinhas da turma + vaga sua */
+.friends-art {
+  display: flex;
+  align-items: center;
+}
+
+.friends-orb {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  margin-left: -12px;
+  border: 3px solid var(--pl-surface-solid);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4);
+  flex-shrink: 0;
+}
+
+.friends-orb:first-child {
+  margin-left: 0;
+}
+
+.friends-orb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, rgba(255, 255, 255, 0.35), transparent 45%);
+}
+
+.friends-orb-you {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 10px;
+  background: transparent;
+  border: 2px dashed rgba(255, 255, 255, 0.26);
+  box-shadow: none;
+  color: var(--pl-subtle);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 1.1rem;
+  transition:
+    margin-left 480ms var(--pl-spring),
+    background-color 260ms ease,
+    border-color 260ms ease,
+    color 260ms ease,
+    box-shadow 260ms ease;
+}
+
+.friends-orb-you::after {
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+
+.lobby-card-join:hover .friends-orb-you,
+.lobby-card-join:focus-within .friends-orb-you {
+  margin-left: -12px;
+  background: var(--you);
+  border: 3px solid var(--pl-surface-solid);
+  color: #fff;
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4);
+}
+
+.lobby-card-join:hover .friends-orb-you::after,
+.lobby-card-join:focus-within .friends-orb-you::after {
+  opacity: 1;
+}
+
+/* Código de convite */
+.studio-stage .code-slot {
+  height: 56px;
+  border-radius: 12px;
+  border: 1px solid var(--pl-line);
+  background: var(--pl-input);
+  position: relative;
+}
+
+.studio-stage .code-slot.filled {
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.07);
+  animation: pl-slot-pop 260ms var(--pl-spring);
+}
+
+.studio-stage .code-slot.active {
+  border-color: var(--pl-white);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.07);
+}
+
+.studio-stage .code-slot.active:not(.filled)::after {
+  content: '';
+  width: 2px;
+  height: 24px;
+  border-radius: 2px;
+  background: var(--pl-white);
+  animation: pl-caret 1s steps(1) infinite;
+}
+
+@keyframes pl-slot-pop {
+  0% {
+    transform: scale(0.85);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes pl-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* ---------- Responsivo ---------- */
+@media (max-width: 720px) {
+  .studio-stage .auth-card {
+    padding: 28px 20px 22px;
+  }
+
+  .studio-stage .lobby-topbar {
+    padding: 14px;
+  }
+
+  .studio-stage .lobby-art-stage {
+    min-height: 0;
+  }
+
+  .studio-piece:nth-child(n + 6) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-piece-svg,
+  .brand-svg.is-animated .brand-letter,
+  .studio-stage .code-slot.filled {
+    animation: none;
+  }
+
+  .studio-piece {
+    transition: none;
+    translate: -50% -50%;
+  }
+}

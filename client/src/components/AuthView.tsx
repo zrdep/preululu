@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { AlertCircle, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { loginUser, registerUser, type User } from '../lib/api';
+import { BrandLogo } from './BrandLogo';
 
 interface AuthViewProps {
   inviteCode?: string | null;
@@ -34,27 +35,29 @@ export function AuthView({ inviteCode, onAuthenticated }: AuthViewProps) {
   };
 
   return (
-    <main className="center-stage">
+    <main className="center-stage studio-stage">
       <section className="panel studio-card auth-card ui-interactive" aria-label="Acesso à conta">
         <div className="card-top-sheen" aria-hidden="true" />
 
         <header className="brand-header">
-          <img
-            src="/logo-preu-lulu.svg"
-            alt="PreuLulu"
-            className="brand-logo"
-          />
+          <BrandLogo className="brand-logo" animated />
         </header>
 
         {inviteCode && (
           <div className="invite-banner" role="status">
             <span>
-              Sala <strong>{inviteCode}</strong>
+              Você foi convidado para a sala <strong>{inviteCode}</strong>
             </span>
           </div>
         )}
 
-        <div className="segmented" role="tablist" aria-label="Tipo de acesso">
+        <div
+          className="segmented"
+          role="tablist"
+          aria-label="Tipo de acesso"
+          data-active={isRegister ? 'register' : 'login'}
+        >
+          <span className="segmented-indicator" aria-hidden="true" />
           <button
             type="button"
             role="tab"

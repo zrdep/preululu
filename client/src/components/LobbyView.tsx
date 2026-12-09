@@ -10,6 +10,8 @@ import {
   type User,
 } from '../lib/api';
 import { OrbCustomizerModal } from './OrbCustomizerModal';
+import { BrandLogo } from './BrandLogo';
+import { PIECE_PATH } from './PuzzlePieceShape';
 
 interface LobbyViewProps {
   user: User;
@@ -20,17 +22,54 @@ interface LobbyViewProps {
 }
 
 /**
- * Emblema geométrico minimalista (grid 2x2 com uma peça levemente solta que se encaixa no hover).
+ * Ilustração do card "Criar sala": 4 peças idênticas que se encaixam;
+ * a do canto fica solta e encaixa no lugar quando o card recebe hover/foco.
  */
-function MinimalTileEmblem() {
+const TILE_SLOTS = [
+  { x: 0, y: 0, c: 'var(--pl-tone-1)' },
+  { x: 0, y: 60, c: 'var(--pl-tone-2)' },
+  { x: 60, y: 60, c: 'var(--pl-tone-3)' },
+];
+
+function PuzzleSnapArt() {
   return (
-    <div className="tile-emblem" aria-hidden="true">
-      <span className="tile-emblem-cell" />
-      <span className="tile-emblem-cell floating" />
-      <span className="tile-emblem-cell" />
-      <span className="tile-emblem-cell" />
+    <svg className="snap-art" viewBox="12 2 150 146" aria-hidden="true">
+      <path d={PIECE_PATH} transform="translate(60 0)" className="snap-art-slot" />
+      {TILE_SLOTS.map((p) => (
+        <path
+          key={`${p.x}-${p.y}`}
+          d={PIECE_PATH}
+          transform={`translate(${p.x} ${p.y})`}
+          fill={p.c}
+          className="snap-art-piece"
+        />
+      ))}
+      <g transform="translate(60 0)">
+        <path d={PIECE_PATH} fill="var(--pl-tone-4)" className="snap-art-piece snap-art-loose" />
+      </g>
+    </svg>
+  );
+}
+
+/** Ilustração do card "Entrar": bolinhas da turma esperando + uma vaga pra você. */
+function FriendsArt({ color, initial }: { color: string; initial: string }) {
+  return (
+    <div className="friends-art" aria-hidden="true">
+      <span className="friends-orb" style={{ background: 'var(--pl-tone-1)' }} />
+      <span className="friends-orb" style={{ background: 'var(--pl-tone-2)' }} />
+      <span className="friends-orb" style={{ background: 'var(--pl-tone-3)' }} />
+      <span className="friends-orb friends-orb-you" style={{ ['--you' as string]: color }}>
+        {initial}
+      </span>
     </div>
   );
+}
+
+function greeting() {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 12) return 'Bom dia';
+  if (h >= 12 && h < 18) return 'Boa tarde';
+  return 'Boa noite';
 }
 
 export function LobbyView({ user, prefillCode, onEnterRoom, onUserUpdated, onLogout }: LobbyViewProps) {
@@ -113,12 +152,12 @@ export function LobbyView({ user, prefillCode, onEnterRoom, onUserUpdated, onLog
   const digits = Array.from({ length: 5 }, (_, i) => joinCode[i] ?? '');
 
   return (
-    <main className="center-stage">
+    <main className="center-stage studio-stage">
       <div className="lobby-shell ui-interactive">
         <header className="panel studio-card lobby-topbar">
           <div className="card-top-sheen" aria-hidden="true" />
           <div className="lobby-brand">
-            <img src="/logo-preu-lulu.svg" alt="PreuLulu" />
+            <BrandLogo />
           </div>
 
           <div className="user-chip">
@@ -153,6 +192,13 @@ export function LobbyView({ user, prefillCode, onEnterRoom, onUserUpdated, onLog
           </div>
         </header>
 
+        <div className="lobby-hello">
+          <h1>
+            {greeting()}, {user.username}.
+          </h1>
+          <p>Comece uma mesa nova ou entre na de alguém.</p>
+        </div>
+
         <div className="lobby-grid">
           {/* Card Criar Sala — nome da sala + emblema minimalista */}
           <section className="panel studio-card lobby-card lobby-card-create" aria-labelledby="create-room-title">
@@ -166,8 +212,10 @@ export function LobbyView({ user, prefillCode, onEnterRoom, onUserUpdated, onLog
                 <h2 id="create-room-title">Criar sala</h2>
               </div>
 
+              <p>Dê um nome à mesa. A imagem e o tamanho do quebra-cabeça vocês combinam lá dentro.</p>
+
               <div className="lobby-art-stage">
-                <MinimalTileEmblem />
+                <PuzzleSnapArt />
               </div>
             </div>
 
@@ -208,7 +256,7 @@ export function LobbyView({ user, prefillCode, onEnterRoom, onUserUpdated, onLog
           </section>
 
           {/* Card Entrar em Sala — 5 caixinhas táteis de código */}
-          <section className="panel studio-card lobby-card" aria-labelledby="join-room-title">
+          <section className="panel studio-card lobby-card lobby-card-join" aria-labelledby="join-room-title">
             <div className="card-top-sheen" aria-hidden="true" />
 
             <div className="lobby-card-top">
@@ -217,6 +265,12 @@ export function LobbyView({ user, prefillCode, onEnterRoom, onUserUpdated, onLog
                   <Hash size={19} aria-hidden="true" />
                 </div>
                 <h2 id="join-room-title">Entrar em uma sala</h2>
+              </div>
+
+              <p>Digite o código de 5 dígitos que quem criou a sala te mandou.</p>
+
+              <div className="lobby-art-stage">
+                <FriendsArt color={user.color} initial={user.initial} />
               </div>
             </div>
 
