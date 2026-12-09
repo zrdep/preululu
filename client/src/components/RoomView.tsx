@@ -1,5 +1,5 @@
-import { useState, type MutableRefObject } from 'react';
-import { Check, Copy, Eye, EyeOff, Link2, LogOut, X } from 'lucide-react';
+import { useEffect, useState, type MutableRefObject } from 'react';
+import { Check, Clock, Copy, Eye, EyeOff, Link2, LogOut, Trophy, X } from 'lucide-react';
 import {
   buildInviteUrl,
   type ChatMessage,
@@ -36,6 +36,15 @@ interface RoomViewProps {
   onLeaveRoom: () => void;
 }
 
+function formatDuration(ms: number): string {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const hours = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return hours > 0 ? `${pad(hours)}:${pad(mins)}:${pad(secs)}` : `${pad(mins)}:${pad(secs)}`;
+}
+
 export function RoomView({
   room,
   currentUser,
@@ -54,6 +63,19 @@ export function RoomView({
   const [copied, setCopied] = useState(false);
   const [showCreatedBanner, setShowCreatedBanner] = useState(justCreated);
   const [showPreview, setShowPreview] = useState(false);
+  const [nowTick, setNowTick] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!puzzle || puzzle.completedAt) return;
+    setNowTick(Date.now());
+    const id = window.setInterval(() => setNowTick(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [puzzle?.startedAt, puzzle?.completedAt]);
+
+  const elapsedMs = puzzle
+    ? (puzzle.completedAt ?? nowTick) - puzzle.startedAt
+    : 0;
+  const isCompleted = Boolean(puzzle && (puzzle.progress >= 100 || puzzle.completedAt));
 
   const inviteUrl = buildInviteUrl(room.code);
 
@@ -138,17 +160,33 @@ export function RoomView({
           </div>
         </div>
 
-        {/* Botão de escolher/nova imagem (fixo no topo central no desktop; abaixo da barra no celular) */}
-        <PuzzleSetupOverlay
-          roomCode={room.code}
-          isHost={currentUser.id === room.creatorId}
-          currentUser={currentUser}
-          members={displayMembers}
-          puzzle={puzzle}
-          proposal={proposal}
-          onProposePuzzle={onProposePuzzle}
-          onVoteProposal={onVoteProposal}
-        />
+        {/* Centro do topo: timer (ativo ou final) + botão de escolher/nova imagem */}
+        <div className="top-center-dock">
+          {puzzle && (
+            <div
+              className={`hud-pill timer-pill ${isCompleted ? 'completed' : ''}`}
+              aria-label={isCompleted ? 'Tempo final do quebra-cabeça' : 'Tempo decorrido'}
+            >
+              {isCompleted ? (
+                <Trophy size={15} aria-hidden="true" />
+              ) : (
+                <Clock size={15} aria-hidden="true" />
+              )}
+              <span className="timer-value">{formatDuration(elapsedMs)}</span>
+            </div>
+          )}
+
+          <PuzzleSetupOverlay
+            roomCode={room.code}
+            isHost={currentUser.id === room.creatorId}
+            currentUser={currentUser}
+            members={displayMembers}
+            puzzle={puzzle}
+            proposal={proposal}
+            onProposePuzzle={onProposePuzzle}
+            onVoteProposal={onVoteProposal}
+          />
+        </div>
       </div>
 
       {/* Card flutuante de prévia da imagem (quando ativado no botão Prévia) */}

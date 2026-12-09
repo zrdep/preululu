@@ -61,6 +61,8 @@ export interface PublicPuzzle {
   tableDepth: number;
   pieces: PuzzlePieceState[];
   progress: number;
+  startedAt: number;
+  completedAt: number | null;
   updatedAt: number;
 }
 

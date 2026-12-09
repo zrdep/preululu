@@ -542,6 +542,7 @@ io.on('connection', (socket) => {
         snapped: result.snapped,
         progress: result.progress,
         completed: result.completed,
+        completedAt: result.completedAt,
         userId: user.id,
       });
       callback?.({ ok: true, snapped: result.snapped });

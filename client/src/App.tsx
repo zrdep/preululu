@@ -189,6 +189,7 @@ export function App() {
       snapped: boolean;
       progress: number;
       completed: boolean;
+      completedAt: number | null;
       userId: string;
     }) => {
       if (activeRoomRef.current?.code !== payload.code) return;
@@ -205,6 +206,7 @@ export function App() {
         return {
           ...prev,
           progress: payload.progress,
+          completedAt: payload.completedAt ?? prev.completedAt,
           pieces: prev.pieces.map((p) => updatedMap.get(p.id) ?? p),
         };
       });

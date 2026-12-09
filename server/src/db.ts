@@ -86,6 +86,15 @@ export interface RoomRow {
   updated_at: number;
 }
 
+const puzzleCols = db.prepare('PRAGMA table_info(puzzles)').all() as Array<{ name: string }>;
+if (!puzzleCols.some((c) => c.name === 'started_at')) {
+  db.exec('ALTER TABLE puzzles ADD COLUMN started_at INTEGER NOT NULL DEFAULT 0');
+  db.exec('UPDATE puzzles SET started_at = created_at WHERE started_at = 0');
+}
+if (!puzzleCols.some((c) => c.name === 'completed_at')) {
+  db.exec('ALTER TABLE puzzles ADD COLUMN completed_at INTEGER');
+}
+
 export interface PuzzleRow {
   room_code: string;
   image_url: string;
@@ -97,4 +106,6 @@ export interface PuzzleRow {
   progress: number;
   created_at: number;
   updated_at: number;
+  started_at: number;
+  completed_at: number | null;
 }

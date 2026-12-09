@@ -52,6 +52,8 @@ export interface PublicPuzzle {
   tableDepth: number;
   pieces: PuzzlePieceState[];
   progress: number;
+  startedAt: number;
+  completedAt: number | null;
   updatedAt: number;
 }
 
@@ -76,6 +78,47 @@ export function toPublicRoom(row: RoomRow): PublicRoom {
     inviteToken: row.invite_token,
     creatorId: row.creator_id,
   };
+}
+
+function buildScatterSlots(
+  boardWidth: number,
+  boardDepth: number,
+  tableWidth: number,
+  tableDepth: number,
+  pieceWidth: number,
+  pieceDepth: number
+): Array<{ x: number; z: number }> {
+  // Espaçamento mínimo garantindo que saliências (+22%) de peças vizinhas nunca se encostem
+  const stepX = pieceWidth * 1.44;
+  const stepZ = pieceDepth * 1.44;
+  const padX = pieceWidth * 0.85;
+  const padZ = pieceDepth * 0.85;
+
+  const halfTW = tableWidth / 2 - padX;
+  const halfTD = tableDepth / 2 - padZ;
+  const exclHalfW = boardWidth / 2 + pieceWidth * 0.88;
+  const exclHalfD = boardDepth / 2 + pieceDepth * 0.9;
+
+  const colsCount = Math.max(1, Math.floor((halfTW * 2) / stepX) + 1);
+  const rowsCount = Math.max(1, Math.floor((halfTD * 2) / stepZ) + 1);
+  const spanX = (colsCount - 1) * stepX;
+  const spanZ = (rowsCount - 1) * stepZ;
+  const startX = -spanX / 2;
+  const startZ = -spanZ / 2;
+
+  const slots: Array<{ x: number; z: number }> = [];
+  for (let ix = 0; ix < colsCount; ix++) {
+    const x = startX + ix * stepX;
+    for (let iz = 0; iz < rowsCount; iz++) {
+      const z = startZ + iz * stepZ;
+      const insideBoard = Math.abs(x) < exclHalfW && Math.abs(z) < exclHalfD;
+      const onTopLabel = Math.abs(x) < 1.5 && z < -boardDepth / 2 && z > -boardDepth / 2 - 1.25;
+      if (!insideBoard && !onTopLabel) {
+        slots.push({ x, z });
+      }
+    }
+  }
+  return slots;
 }
 
 export function computePuzzleLayout(
@@ -103,21 +146,26 @@ export function computePuzzleLayout(
   const boardWidth = pieceWidth * cols;
   const boardDepth = pieceDepth * rows;
 
-  // Calcula margem suficiente ao redor do tabuleiro para TODAS as peças caberem sem se sobrepor
-  const cellW = pieceWidth * 1.32;
-  const cellD = pieceDepth * 1.32;
-  let marginX = Math.max(3.6, cellW * 2.2);
-  let marginZ = Math.max(2.8, cellD * 2.0);
+  // Expande a mesa até haver GARANTIDAMENTE mais slots livres sem colisão do que peças
+  let marginX = Math.max(3.8, pieceWidth * 2.6);
+  let marginZ = Math.max(3.0, pieceDepth * 2.2);
 
-  // Garante área livre suficiente para puzzles grandes (50-240 peças)
-  const requiredArea = total * cellW * cellD * 1.35;
-  for (let i = 0; i < 12; i++) {
-    const tw = Math.max(10.8, boardWidth + marginX * 2);
-    const td = Math.max(7.4, boardDepth + marginZ * 2);
-    const freeArea = tw * td - (boardWidth + cellW) * (boardDepth + cellD);
-    if (freeArea >= requiredArea) break;
-    marginX += cellW * 0.65;
-    marginZ += cellD * 0.55;
+  for (let i = 0; i < 30; i++) {
+    const tw = Math.max(11.2, boardWidth + marginX * 2);
+    const td = Math.max(7.8, boardDepth + marginZ * 2);
+    const slots = buildScatterSlots(boardWidth, boardDepth, tw, td, pieceWidth, pieceDepth);
+    if (slots.length >= total + 4) {
+      return {
+        pieceWidth,
+        pieceDepth,
+        boardWidth,
+        boardDepth,
+        tableWidth: tw,
+        tableDepth: td,
+      };
+    }
+    marginX += pieceWidth * 0.9;
+    marginZ += pieceDepth * 0.8;
   }
 
   return {
@@ -125,8 +173,8 @@ export function computePuzzleLayout(
     pieceDepth,
     boardWidth,
     boardDepth,
-    tableWidth: Math.max(10.8, boardWidth + marginX * 2),
-    tableDepth: Math.max(7.4, boardDepth + marginZ * 2),
+    tableWidth: Math.max(11.2, boardWidth + marginX * 2),
+    tableDepth: Math.max(7.8, boardDepth + marginZ * 2),
   };
 }
 
@@ -160,86 +208,37 @@ function generateInitialPieces(
   );
 
   const { boardWidth, boardDepth, tableWidth, tableDepth, pieceWidth, pieceDepth } = layout;
-  const stepX = pieceWidth * 1.34;
-  const stepZ = pieceDepth * 1.34;
-  const padX = pieceWidth * 0.78;
-  const padZ = pieceDepth * 0.78;
 
-  const halfTW = tableWidth / 2 - padX;
-  const halfTD = tableDepth / 2 - padZ;
-  const exclHalfW = boardWidth / 2 + pieceWidth * 0.82;
-  const exclHalfD = boardDepth / 2 + pieceDepth * 0.85;
+  // Usa os slots livres garantidos por computePuzzleLayout (nunca falta vaga nem empilha no canto!)
+  const candidateSlots = buildScatterSlots(
+    boardWidth,
+    boardDepth,
+    tableWidth,
+    tableDepth,
+    pieceWidth,
+    pieceDepth
+  );
 
-  // Monta uma grade de posições candidatas fora do tabuleiro (e fora do texto ▲ TOPO)
-  const candidateSlots: Array<{ x: number; z: number }> = [];
-  for (let x = -halfTW; x <= halfTW; x += stepX) {
-    for (let z = -halfTD; z <= halfTD; z += stepZ) {
-      const insideBoard = Math.abs(x) < exclHalfW && Math.abs(z) < exclHalfD;
-      const onTopLabel = Math.abs(x) < 1.3 && z < -boardDepth / 2 && z > -boardDepth / 2 - 1.05;
-      if (!insideBoard && !onTopLabel) {
-        candidateSlots.push({ x, z });
-      }
-    }
-  }
-
-  // Embaralha os slots candidatos para espalhamento aleatório sem sobreposição
+  // Embaralha os slots para distribuição aleatória limpa
   for (let i = candidateSlots.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [candidateSlots[i], candidateSlots[j]] = [candidateSlots[j], candidateSlots[i]];
   }
 
-  const placed: Array<{ x: number; z: number }> = [];
-  const minDistX = pieceWidth * 1.24;
-  const minDistZ = pieceDepth * 1.24;
-
-  const overlapsAny = (x: number, z: number): boolean =>
-    placed.some((p) => Math.abs(p.x - x) < minDistX && Math.abs(p.z - z) < minDistZ);
-
-  const pickNonOverlappingPos = (slotIndex: number): { x: number; z: number } => {
-    const slot = candidateSlots[slotIndex];
-    if (slot) {
-      // Leve variação orgânica mantendo sem colisão
-      for (let attempt = 0; attempt < 6; attempt++) {
-        const jx = (Math.random() - 0.5) * pieceWidth * 0.22;
-        const jz = (Math.random() - 0.5) * pieceDepth * 0.22;
-        const cx = Math.max(-halfTW, Math.min(halfTW, slot.x + jx));
-        const cz = Math.max(-halfTD, Math.min(halfTD, slot.z + jz));
-        const insideBoard = Math.abs(cx) < exclHalfW && Math.abs(cz) < exclHalfD;
-        if (!insideBoard && !overlapsAny(cx, cz)) {
-          placed.push({ x: cx, z: cz });
-          return { x: cx, z: cz };
-        }
-      }
-      placed.push(slot);
-      return slot;
-    }
-
-    // Fallback se por algum motivo faltarem slots: busca aleatória livre
-    for (let attempt = 0; attempt < 80; attempt++) {
-      const cx = -halfTW + Math.random() * (halfTW * 2);
-      const cz = -halfTD + Math.random() * (halfTD * 2);
-      const insideBoard = Math.abs(cx) < exclHalfW && Math.abs(cz) < exclHalfD;
-      if (!insideBoard && !overlapsAny(cx, cz)) {
-        placed.push({ x: cx, z: cz });
-        return { x: cx, z: cz };
-      }
-    }
-    const fallback = { x: -halfTW, z: -halfTD };
-    placed.push(fallback);
-    return fallback;
-  };
-
   const pieces: PuzzlePieceState[] = [];
   let id = 0;
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
-      const pos = pickNonOverlappingPos(id);
+      const slot = candidateSlots[id] ?? { x: 0, z: tableDepth / 2 - pieceDepth };
+      // Pequena variação orgânica (máx. ±6% da peça) sem jamais encostar na peça vizinha
+      const jx = (Math.random() - 0.5) * pieceWidth * 0.12;
+      const jz = (Math.random() - 0.5) * pieceDepth * 0.12;
       pieces.push({
         id,
         row,
         col,
-        x: Number(pos.x.toFixed(3)),
-        z: Number(pos.z.toFixed(3)),
+        x: Number((slot.x + jx).toFixed(3)),
+        z: Number((slot.z + jz).toFixed(3)),
         locked: false,
         groupId: id,
         top: -hEdges[row][col],
@@ -300,6 +299,8 @@ export function toPublicPuzzle(row: PuzzleRow): PublicPuzzle {
     ...layout,
     pieces,
     progress,
+    startedAt: row.started_at || row.created_at,
+    completedAt: row.completed_at ?? null,
     updatedAt: row.updated_at,
   };
 }
@@ -417,8 +418,8 @@ export function savePuzzleForRoom(params: {
   const piecesJson = JSON.stringify(pieces);
 
   db.prepare(`
-    INSERT INTO puzzles (room_code, image_url, image_width, image_height, cols, rows, pieces_json, progress, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+    INSERT INTO puzzles (room_code, image_url, image_width, image_height, cols, rows, pieces_json, progress, created_at, updated_at, started_at, completed_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, NULL)
     ON CONFLICT(room_code) DO UPDATE SET
       image_url = excluded.image_url,
       image_width = excluded.image_width,
@@ -427,7 +428,9 @@ export function savePuzzleForRoom(params: {
       rows = excluded.rows,
       pieces_json = excluded.pieces_json,
       progress = 0,
-      updated_at = excluded.updated_at
+      updated_at = excluded.updated_at,
+      started_at = excluded.started_at,
+      completed_at = NULL
   `).run(
     params.roomCode,
     params.imageUrl,
@@ -436,6 +439,7 @@ export function savePuzzleForRoom(params: {
     params.cols,
     params.rows,
     piecesJson,
+    now,
     now,
     now
   );
@@ -452,6 +456,8 @@ export function savePuzzleForRoom(params: {
     ...layout,
     pieces,
     progress: 0,
+    startedAt: now,
+    completedAt: null,
     updatedAt: now,
   };
   livePuzzles.set(params.roomCode, puzzle);
@@ -583,6 +589,7 @@ export function dropPiece(
   snapped: boolean;
   progress: number;
   completed: boolean;
+  completedAt: number | null;
 } | null {
   const puzzle = getLivePuzzle(code);
   if (!puzzle) return null;
@@ -729,15 +736,17 @@ export function dropPiece(
   const updatedGroupPieces = puzzle.pieces.filter((p) => p.groupId === currentGroupId);
   const lockedCount = puzzle.pieces.filter((p) => p.locked).length;
   const progress = Math.round((lockedCount / puzzle.pieces.length) * 100);
+  const completed = lockedCount === puzzle.pieces.length;
+  const now = Date.now();
   puzzle.progress = progress;
-  puzzle.updatedAt = Date.now();
+  puzzle.updatedAt = now;
+  if (completed && !puzzle.completedAt) {
+    puzzle.completedAt = now;
+  }
 
-  db.prepare('UPDATE puzzles SET pieces_json = ?, progress = ?, updated_at = ? WHERE room_code = ?').run(
-    JSON.stringify(puzzle.pieces),
-    progress,
-    puzzle.updatedAt,
-    code
-  );
+  db.prepare(
+    'UPDATE puzzles SET pieces_json = ?, progress = ?, updated_at = ?, completed_at = ? WHERE room_code = ?'
+  ).run(JSON.stringify(puzzle.pieces), progress, puzzle.updatedAt, puzzle.completedAt, code);
   touchRoom(code);
 
   return {
@@ -745,7 +754,8 @@ export function dropPiece(
     releasedIds,
     snapped,
     progress,
-    completed: lockedCount === puzzle.pieces.length,
+    completed,
+    completedAt: puzzle.completedAt,
   };
 }
 

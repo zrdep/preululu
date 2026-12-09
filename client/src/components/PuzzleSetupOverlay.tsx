@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, ImagePlus, Upload, X } from 'lucide-react';
 import {
   uploadRoomImage,
@@ -135,7 +136,7 @@ export function PuzzleSetupOverlay({
     const approvedCount = members.filter((m) => proposal.approvals.includes(m.id)).length;
     const iApproved = proposal.approvals.includes(currentUser.id);
 
-    return (
+    return createPortal(
       <div className="center-overlay">
         <section className="panel approval-card ui-interactive" aria-label="Aprovação do quebra-cabeça">
           <div className="approval-head">
@@ -204,7 +205,8 @@ export function PuzzleSetupOverlay({
             )}
           </div>
         </section>
-      </div>
+      </div>,
+      document.body
     );
   }
 
@@ -218,7 +220,7 @@ export function PuzzleSetupOverlay({
     const chosen = gridCalc.options[selectedIndex] ?? gridCalc.options[0];
     const isSolo = members.length <= 1;
 
-    return (
+    return createPortal(
       <div className="center-overlay">
         <section className="panel approval-card ui-interactive" aria-label="Configurar quebra-cabeça">
           <div className="approval-head-row">
@@ -294,7 +296,8 @@ export function PuzzleSetupOverlay({
             </button>
           </div>
         </section>
-      </div>
+      </div>,
+      document.body
     );
   }
 
@@ -302,7 +305,7 @@ export function PuzzleSetupOverlay({
   const buttonLabel = puzzle ? 'Nova imagem' : 'Escolher imagem';
 
   return (
-    <div className="top-center-action">
+    <div className="top-upload-wrap">
       <input
         ref={fileInputRef}
         type="file"
@@ -316,7 +319,7 @@ export function PuzzleSetupOverlay({
         className={`btn ${puzzle ? 'btn-secondary' : 'btn-primary'} top-upload-btn ui-interactive`}
         onClick={() => fileInputRef.current?.click()}
       >
-        <ImagePlus size={18} aria-hidden="true" />
+        <ImagePlus size={17} aria-hidden="true" />
         {buttonLabel}
       </button>
 
