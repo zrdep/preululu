@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { ContactShadows, OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
+import type { PlayerPosition, PublicPuzzle, User } from '../lib/api';
+import { PuzzlePieces3D } from './PuzzlePieces3D';
 
 export interface TableSize {
   width: number;
@@ -10,13 +12,15 @@ export interface TableSize {
 }
 
 export interface MoveVector {
-  x: number; // -1 (esquerda) .. 1 (direita)
-  y: number; // -1 (trás) .. 1 (frente)
+  x: number;
+  y: number;
 }
 
-/**
- * Gera texturas PBR procedurais de madeira nogueira natural (mais clara e legível).
- */
+export interface SpeechBubbleState {
+  text: string;
+  id: string;
+}
+
 function createWalnutWoodTextures(): {
   map: THREE.CanvasTexture;
   bumpMap: THREE.CanvasTexture;
@@ -40,7 +44,6 @@ function createWalnutWoodTextures(): {
   roughCanvas.height = height;
   const rCtx = roughCanvas.getContext('2d')!;
 
-  // Base madeira nogueira média (bem visível sob luz de estúdio)
   cCtx.fillStyle = '#5B402D';
   cCtx.fillRect(0, 0, width, height);
 
@@ -137,7 +140,6 @@ function createWalnutWoodTextures(): {
       bCtx.fillRect(px, py, len, 1);
     }
 
-    // Vinco sutil entre tábuas
     cCtx.fillStyle = 'rgba(24, 14, 8, 0.65)';
     cCtx.fillRect(0, y0, width, 2);
     bCtx.fillStyle = 'rgba(18, 18, 18, 0.85)';
@@ -148,8 +150,8 @@ function createWalnutWoodTextures(): {
 
   const configure = (canvas: HTMLCanvasElement, isColor: boolean) => {
     const tex = new THREE.CanvasTexture(canvas);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
+    tex.wrapS = THREE.MirroredRepeatWrapping;
+    tex.wrapT = THREE.MirroredRepeatWrapping;
     tex.anisotropy = 8;
     if (isColor) {
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -165,14 +167,50 @@ function createWalnutWoodTextures(): {
   };
 }
 
-interface WoodTableProps {
-  tableSize: TableSize;
+/**
+ * Gera uma textura limpa e minimalista com "▲ TOPO" para marcar o lado superior da imagem na mesa.
+ */
+function createTopIndicatorTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Setinha minimalista apontando para o topo
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+  ctx.beginPath();
+  ctx.moveTo(256, 14);
+  ctx.lineTo(276, 44);
+  ctx.lineTo(236, 44);
+  ctx.closePath();
+  ctx.fill();
+
+  // Texto "TOPO" bem legível
+  ctx.font = '700 40px "Space Grotesk", Inter, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+  ctx.fillText('TOPO', 256, 90);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
 }
 
-function WoodTable({ tableSize }: WoodTableProps) {
-  const textures = useMemo(() => createWalnutWoodTextures(), []);
+interface WoodTableProps {
+  tableSize: TableSize;
+  boardSize: { width: number; depth: number };
+  hasPuzzle: boolean;
+}
 
-  // Ajusta o tiling da textura conforme o tamanho dinâmico da mesa (para futuras imagens)
+function WoodTable({ tableSize, boardSize, hasPuzzle }: WoodTableProps) {
+  const textures = useMemo(() => createWalnutWoodTextures(), []);
+  const topLabelTex = useMemo(() => createTopIndicatorTexture(), []);
+
   useEffect(() => {
     const repeatX = Math.max(1, tableSize.width / 11.4);
     const repeatY = Math.max(1, tableSize.depth / 7.2);
@@ -186,8 +224,9 @@ function WoodTable({ tableSize }: WoodTableProps) {
       textures.map.dispose();
       textures.bumpMap.dispose();
       textures.roughnessMap.dispose();
+      topLabelTex.dispose();
     };
-  }, [textures]);
+  }, [textures, topLabelTex]);
 
   const tableW = tableSize.width;
   const tableD = tableSize.depth;
@@ -196,11 +235,9 @@ function WoodTable({ tableSize }: WoodTableProps) {
   const legOffsetX = Math.max(0.8, tableW / 2 - 0.65);
   const legOffsetZ = Math.max(0.8, tableD / 2 - 0.55);
 
-  const areaW = Math.max(2, tableW - 2.2);
-  const areaD = Math.max(2, tableD - 1.8);
   const areaEdges = useMemo(
-    () => new THREE.EdgesGeometry(new THREE.BoxGeometry(areaW, 0.001, areaD)),
-    [areaW, areaD]
+    () => new THREE.EdgesGeometry(new THREE.BoxGeometry(boardSize.width, 0.001, boardSize.depth)),
+    [boardSize.width, boardSize.depth]
   );
 
   useEffect(() => {
@@ -209,7 +246,6 @@ function WoodTable({ tableSize }: WoodTableProps) {
 
   return (
     <group position={[0, -0.35, 0]}>
-      {/* Tampo principal de madeira */}
       <mesh position={[0, 0, 0]} castShadow receiveShadow>
         <boxGeometry args={[tableW, topThickness, tableD]} />
         <meshStandardMaterial
@@ -222,13 +258,11 @@ function WoodTable({ tableSize }: WoodTableProps) {
         />
       </mesh>
 
-      {/* Estrutura metálica fosca sob o tampo */}
       <mesh position={[0, -topThickness / 2 - 0.04, 0]} castShadow>
         <boxGeometry args={[tableW - 0.24, 0.08, tableD - 0.24]} />
         <meshStandardMaterial color="#18181b" roughness={0.5} metalness={0.55} />
       </mesh>
 
-      {/* 4 pés metálicos preto fosco */}
       {(
         [
           [-legOffsetX, -legOffsetZ],
@@ -248,26 +282,122 @@ function WoodTable({ tableSize }: WoodTableProps) {
         </mesh>
       ))}
 
-      {/* Moldura discreta da área útil do quebra-cabeça */}
+      {/* Guia discreta do tabuleiro adaptada à proporção da imagem (sem revelar a imagem) */}
       <lineSegments position={[0, topThickness / 2 + 0.004, 0]} geometry={areaEdges}>
-        <lineBasicMaterial color="#ffffff" transparent opacity={0.12} />
+        <lineBasicMaterial color="#ffffff" transparent opacity={hasPuzzle ? 0.22 : 0.12} />
       </lineSegments>
+
+      {/* Indicador de TOPO na superfície da mesa (gira junto com a mesa ao orbitar) */}
+      <mesh
+        rotation={[-Math.PI / 2, 0, 0]}
+        position={[0, topThickness / 2 + 0.006, -boardSize.depth / 2 - 0.42]}
+      >
+        <planeGeometry args={[2.2, 0.55]} />
+        <meshBasicMaterial map={topLabelTex} transparent depthWrite={false} />
+      </mesh>
     </group>
   );
+}
+
+interface PlayerOrbProps {
+  member: User;
+  targetPos: PlayerPosition;
+  orbWorldPositionsRef: MutableRefObject<Map<string, THREE.Vector3>>;
+}
+
+function PlayerOrb({ member, targetPos, orbWorldPositionsRef }: PlayerOrbProps) {
+  const groupRef = useRef<THREE.Group>(null);
+  const currentPos = useRef(new THREE.Vector3(targetPos.x, 0.48, targetPos.z));
+
+  useEffect(() => {
+    const map = orbWorldPositionsRef.current;
+    map.set(member.id, new THREE.Vector3(targetPos.x, 0.86, targetPos.z));
+    return () => {
+      map.delete(member.id);
+    };
+  }, [member.id, orbWorldPositionsRef]);
+
+  useFrame((state, delta) => {
+    if (!groupRef.current) return;
+    const lerpFactor = 1 - Math.exp(-10 * Math.min(delta, 0.05));
+    currentPos.current.x = THREE.MathUtils.lerp(currentPos.current.x, targetPos.x, lerpFactor);
+    currentPos.current.z = THREE.MathUtils.lerp(currentPos.current.z, targetPos.z, lerpFactor);
+    const bob = Math.sin(state.clock.elapsedTime * 2.4 + member.username.length) * 0.05;
+    const y = 0.48 + bob;
+    groupRef.current.position.set(currentPos.current.x, y, currentPos.current.z);
+
+    let worldPos = orbWorldPositionsRef.current.get(member.id);
+    if (!worldPos) {
+      worldPos = new THREE.Vector3();
+      orbWorldPositionsRef.current.set(member.id, worldPos);
+    }
+    worldPos.set(currentPos.current.x, y + 0.38, currentPos.current.z);
+  });
+
+  return (
+    <group ref={groupRef}>
+      {/* Bolinha 3D com a cor fixa do usuário (igual para todos na sala) */}
+      <mesh castShadow>
+        <sphereGeometry args={[0.22, 28, 28]} />
+        <meshStandardMaterial
+          color={member.color}
+          roughness={0.32}
+          metalness={0.14}
+        />
+      </mesh>
+
+      {/* Anel sutil na base */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.32, 0]}>
+        <ringGeometry args={[0.24, 0.29, 32]} />
+        <meshBasicMaterial color={member.color} transparent opacity={0.45} />
+      </mesh>
+    </group>
+  );
+}
+
+interface LabelProjectorProps {
+  orbWorldPositionsRef: MutableRefObject<Map<string, THREE.Vector3>>;
+  labelDomRefs: MutableRefObject<Map<string, HTMLDivElement>>;
+}
+
+function LabelProjector({ orbWorldPositionsRef, labelDomRefs }: LabelProjectorProps) {
+  const { camera, size } = useThree();
+  const projectedRef = useRef(new THREE.Vector3());
+
+  useFrame(() => {
+    const projected = projectedRef.current;
+    orbWorldPositionsRef.current.forEach((worldPos, userId) => {
+      const el = labelDomRefs.current.get(userId);
+      if (!el) return;
+      projected.copy(worldPos).project(camera);
+      if (projected.z > 1 || projected.z < -1) {
+        el.style.opacity = '0';
+        return;
+      }
+      const x = (projected.x * 0.5 + 0.5) * size.width;
+      const y = (-projected.y * 0.5 + 0.5) * size.height;
+      el.style.opacity = '1';
+      el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+    });
+  });
+
+  return null;
 }
 
 interface CameraMoverProps {
   controlsRef: MutableRefObject<OrbitControlsImpl | null>;
   moveVectorRef: MutableRefObject<MoveVector>;
   tableSize: TableSize;
+  onSelfMove: (pos: PlayerPosition) => void;
 }
 
-function CameraMover({ controlsRef, moveVectorRef, tableSize }: CameraMoverProps) {
+function CameraMover({ controlsRef, moveVectorRef, tableSize, onSelfMove }: CameraMoverProps) {
   const { camera } = useThree();
   const keysRef = useRef<Set<string>>(new Set());
   const forwardRef = useRef(new THREE.Vector3());
   const rightRef = useRef(new THREE.Vector3());
   const deltaMoveRef = useRef(new THREE.Vector3());
+  const lastEmitRef = useRef<{ t: number; x: number; z: number }>({ t: 0, x: 999, z: 999 });
 
   useEffect(() => {
     const isTypingTarget = (target: EventTarget | null) => {
@@ -311,7 +441,7 @@ function CameraMover({ controlsRef, moveVectorRef, tableSize }: CameraMoverProps
     };
   }, []);
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     const controls = controlsRef.current;
     if (!controls) return;
 
@@ -324,86 +454,165 @@ function CameraMover({ controlsRef, moveVectorRef, tableSize }: CameraMoverProps
     if (keys.has('KeyW') || keys.has('ArrowUp')) inputY += 1;
     if (keys.has('KeyS') || keys.has('ArrowDown')) inputY -= 1;
 
-    if (Math.abs(inputX) < 0.01 && Math.abs(inputY) < 0.01) return;
+    if (Math.abs(inputX) >= 0.01 || Math.abs(inputY) >= 0.01) {
+      const len = Math.hypot(inputX, inputY);
+      if (len > 1) {
+        inputX /= len;
+        inputY /= len;
+      }
 
-    const len = Math.hypot(inputX, inputY);
-    if (len > 1) {
-      inputX /= len;
-      inputY /= len;
+      camera.getWorldDirection(forwardRef.current);
+      forwardRef.current.y = 0;
+      if (forwardRef.current.lengthSq() < 0.0001) {
+        forwardRef.current.set(0, 0, -1);
+      } else {
+        forwardRef.current.normalize();
+      }
+
+      rightRef.current.crossVectors(forwardRef.current, camera.up).normalize();
+
+      const speed = 7.4 * Math.min(delta, 0.05);
+      deltaMoveRef.current
+        .set(0, 0, 0)
+        .addScaledVector(rightRef.current, inputX * speed)
+        .addScaledVector(forwardRef.current, inputY * speed);
+
+      const maxX = tableSize.width * 0.85;
+      const maxZ = tableSize.depth * 0.85;
+      const nextTargetX = THREE.MathUtils.clamp(controls.target.x + deltaMoveRef.current.x, -maxX, maxX);
+      const nextTargetZ = THREE.MathUtils.clamp(controls.target.z + deltaMoveRef.current.z, -maxZ, maxZ);
+
+      const appliedX = nextTargetX - controls.target.x;
+      const appliedZ = nextTargetZ - controls.target.z;
+
+      controls.target.x += appliedX;
+      controls.target.z += appliedZ;
+      camera.position.x += appliedX;
+      camera.position.z += appliedZ;
+      controls.update();
     }
 
-    // Vetores no plano horizontal relativos à direção atual da câmera
-    camera.getWorldDirection(forwardRef.current);
-    forwardRef.current.y = 0;
-    if (forwardRef.current.lengthSq() < 0.0001) {
-      forwardRef.current.set(0, 0, -1);
-    } else {
-      forwardRef.current.normalize();
+    // Emite posição do jogador (throttled ~12Hz) quando ela muda
+    const now = state.clock.elapsedTime;
+    const tx = controls.target.x;
+    const tz = controls.target.z;
+    const movedEnough = Math.hypot(tx - lastEmitRef.current.x, tz - lastEmitRef.current.z) > 0.04;
+    if (movedEnough && now - lastEmitRef.current.t > 0.08) {
+      lastEmitRef.current = { t: now, x: tx, z: tz };
+      onSelfMove({ x: tx, z: tz });
     }
-
-    rightRef.current.crossVectors(forwardRef.current, camera.up).normalize();
-
-    const speed = 7.2 * Math.min(delta, 0.05);
-    deltaMoveRef.current
-      .set(0, 0, 0)
-      .addScaledVector(rightRef.current, inputX * speed)
-      .addScaledVector(forwardRef.current, inputY * speed);
-
-    // Limita o passeio ao redor da mesa para não se perder no vazio
-    const maxX = tableSize.width * 0.85;
-    const maxZ = tableSize.depth * 0.85;
-    const nextTargetX = THREE.MathUtils.clamp(controls.target.x + deltaMoveRef.current.x, -maxX, maxX);
-    const nextTargetZ = THREE.MathUtils.clamp(controls.target.z + deltaMoveRef.current.z, -maxZ, maxZ);
-
-    const appliedX = nextTargetX - controls.target.x;
-    const appliedZ = nextTargetZ - controls.target.z;
-
-    controls.target.x += appliedX;
-    controls.target.z += appliedZ;
-    camera.position.x += appliedX;
-    camera.position.z += appliedZ;
-    controls.update();
   });
 
   return null;
 }
 
 interface SceneContentProps {
-  tableSize: TableSize;
+  puzzle: PublicPuzzle | null;
+  members: User[];
+  currentUserId: string;
+  holds: Record<number, string>;
+  playerPositions: Record<string, PlayerPosition>;
   moveVectorRef: MutableRefObject<MoveVector>;
+  onSelfMove: (pos: PlayerPosition) => void;
+  onGrabPiece: (pieceId: number) => void;
+  onMovePiece: (pieceId: number, x: number, z: number) => void;
+  onDropPiece: (pieceId: number, x: number, z: number) => void;
+  orbWorldPositionsRef: MutableRefObject<Map<string, THREE.Vector3>>;
+  labelDomRefs: MutableRefObject<Map<string, HTMLDivElement>>;
 }
 
-function SceneContent({ tableSize, moveVectorRef }: SceneContentProps) {
+function SceneContent({
+  puzzle,
+  members,
+  currentUserId,
+  holds,
+  playerPositions,
+  moveVectorRef,
+  onSelfMove,
+  onGrabPiece,
+  onMovePiece,
+  onDropPiece,
+  orbWorldPositionsRef,
+  labelDomRefs,
+}: SceneContentProps) {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
+  const [draggingPiece, setDraggingPiece] = useState(false);
+
+  const { boardSize, tableSize } = useMemo(() => {
+    if (puzzle) {
+      return {
+        boardSize: { width: puzzle.boardWidth, depth: puzzle.boardDepth },
+        tableSize: { width: puzzle.tableWidth, depth: puzzle.tableDepth },
+      };
+    }
+    return {
+      boardSize: { width: 8.2, depth: 4.9 },
+      tableSize: { width: 11.4, depth: 7.2 },
+    };
+  }, [puzzle]);
+
+  const maxZoom = Math.max(22, Math.max(tableSize.width, tableSize.depth) * 1.9);
 
   return (
     <>
       <color attach="background" args={['#151519']} />
-      <fog attach="fog" args={['#151519', 18, 38]} />
+      <fog attach="fog" args={['#151519', maxZoom * 0.9, maxZoom * 2.1]} />
 
-      {/* Iluminação clara e equilibrada para destacar bem a madeira */}
       <hemisphereLight args={['#ffffff', '#27272a', 0.95]} />
       <ambientLight intensity={0.45} color="#ffffff" />
 
       <directionalLight
-        position={[5, 12, 6]}
+        position={[5, 14, 6]}
         intensity={1.75}
         color="#fff8f0"
         castShadow
         shadow-mapSize-width={2048}
         shadow-mapSize-height={2048}
         shadow-camera-near={1}
-        shadow-camera-far={30}
-        shadow-camera-left={-12}
-        shadow-camera-right={12}
-        shadow-camera-top={12}
-        shadow-camera-bottom={-12}
+        shadow-camera-far={40}
+        shadow-camera-left={-tableSize.width * 0.75}
+        shadow-camera-right={tableSize.width * 0.75}
+        shadow-camera-top={tableSize.depth * 0.85}
+        shadow-camera-bottom={-tableSize.depth * 0.85}
         shadow-bias={-0.0004}
       />
 
       <directionalLight position={[-7, 8, -6]} intensity={0.65} color="#e4e4e7" />
 
-      <WoodTable tableSize={tableSize} />
+      <WoodTable tableSize={tableSize} boardSize={boardSize} hasPuzzle={Boolean(puzzle)} />
+
+      {/* Peças 3D interativas do quebra-cabeça */}
+      {puzzle && (
+        <PuzzlePieces3D
+          puzzle={puzzle}
+          currentUserId={currentUserId}
+          members={members}
+          holds={holds}
+          onDragStateChange={setDraggingPiece}
+          onGrabPiece={onGrabPiece}
+          onMovePiece={onMovePiece}
+          onDropPiece={onDropPiece}
+        />
+      )}
+
+      {/* Avatares 3D das pessoas na sala */}
+      {members.map((member, idx) => {
+        const defaultOffset = (idx - (members.length - 1) / 2) * 1.4;
+        const pos = playerPositions[member.id] ?? { x: defaultOffset, z: tableSize.depth / 2 - 0.9 };
+        return (
+          <PlayerOrb
+            key={member.id}
+            member={member}
+            targetPos={pos}
+            orbWorldPositionsRef={orbWorldPositionsRef}
+          />
+        );
+      })}
+
+      <LabelProjector
+        orbWorldPositionsRef={orbWorldPositionsRef}
+        labelDomRefs={labelDomRefs}
+      />
 
       <ContactShadows
         position={[0, -4.7, 0]}
@@ -422,43 +631,102 @@ function SceneContent({ tableSize, moveVectorRef }: SceneContentProps) {
       <OrbitControls
         ref={controlsRef}
         makeDefault
+        enabled={!draggingPiece}
         enableDamping
         dampingFactor={0.07}
         enablePan={true}
         enableZoom={true}
         enableRotate={true}
-        minDistance={3.8}
-        maxDistance={22}
+        minDistance={3.2}
+        maxDistance={maxZoom}
         maxPolarAngle={Math.PI / 2.12}
-        minPolarAngle={0.14}
+        minPolarAngle={0.12}
       />
 
       <CameraMover
         controlsRef={controlsRef}
         moveVectorRef={moveVectorRef}
         tableSize={tableSize}
+        onSelfMove={onSelfMove}
       />
     </>
   );
 }
 
 export interface Scene3DProps {
-  tableSize?: TableSize;
+  puzzle: PublicPuzzle | null;
+  members: User[];
+  currentUserId: string;
+  holds: Record<number, string>;
+  playerPositions: Record<string, PlayerPosition>;
+  speechBubbles: Record<string, SpeechBubbleState>;
   moveVectorRef: MutableRefObject<MoveVector>;
+  onSelfMove: (pos: PlayerPosition) => void;
+  onGrabPiece: (pieceId: number) => void;
+  onMovePiece: (pieceId: number, x: number, z: number) => void;
+  onDropPiece: (pieceId: number, x: number, z: number) => void;
 }
 
-const DEFAULT_TABLE_SIZE: TableSize = { width: 11.4, depth: 7.2 };
+export function Scene3D(props: Scene3DProps) {
+  const orbWorldPositionsRef = useRef<Map<string, THREE.Vector3>>(new Map());
+  const labelDomRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
-export function Scene3D({ tableSize = DEFAULT_TABLE_SIZE, moveVectorRef }: Scene3DProps) {
   return (
-    <div className="scene-layer" aria-hidden="true">
-      <Canvas
-        shadows
-        dpr={[1, 2]}
-        camera={{ position: [0, 6.2, 9.2], fov: 42, near: 0.1, far: 70 }}
-      >
-        <SceneContent tableSize={tableSize} moveVectorRef={moveVectorRef} />
-      </Canvas>
-    </div>
+    <>
+      <div className="scene-layer" aria-hidden="true">
+        <Canvas
+          shadows
+          dpr={[1, 2]}
+          camera={{ position: [0, 6.8, 10.2], fov: 42, near: 0.1, far: 95 }}
+        >
+          <SceneContent
+            puzzle={props.puzzle}
+            members={props.members}
+            currentUserId={props.currentUserId}
+            holds={props.holds}
+            playerPositions={props.playerPositions}
+            moveVectorRef={props.moveVectorRef}
+            onSelfMove={props.onSelfMove}
+            onGrabPiece={props.onGrabPiece}
+            onMovePiece={props.onMovePiece}
+            onDropPiece={props.onDropPiece}
+            orbWorldPositionsRef={orbWorldPositionsRef}
+            labelDomRefs={labelDomRefs}
+          />
+        </Canvas>
+      </div>
+
+      {/* Overlay 2D nativo projetado das posições 3D (100% confiável no React 19 para qualquer número de jogadores) */}
+      <div className="player-labels-overlay" aria-hidden="true">
+        {props.members.map((member) => {
+          const isSelf = member.id === props.currentUserId;
+          const speech = props.speechBubbles[member.id];
+          return (
+            <div
+              key={member.id}
+              className="player-label-anchor"
+              ref={(el) => {
+                if (el) {
+                  labelDomRefs.current.set(member.id, el);
+                } else {
+                  labelDomRefs.current.delete(member.id);
+                }
+              }}
+            >
+              <div className="player-3d-stack">
+                {speech && (
+                  <div key={speech.id} className="speech-bubble-3d">
+                    {speech.text}
+                  </div>
+                )}
+                <div className="player-tag-3d">
+                  {isSelf ? `${member.username} (você)` : member.username}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </>
   );
 }
