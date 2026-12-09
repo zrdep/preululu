@@ -5,8 +5,10 @@ import { DatabaseSync } from 'node:sqlite';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const DATA_DIR = path.resolve(__dirname, '..', 'data');
+export const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
+fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 
 const dbPath = path.join(DATA_DIR, 'preu-lulu.db');
 export const db = new DatabaseSync(dbPath);
@@ -30,9 +32,31 @@ db.exec(`
     invite_token TEXT NOT NULL,
     creator_id TEXT NOT NULL,
     created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL DEFAULT 0,
     FOREIGN KEY (creator_id) REFERENCES users(id)
   );
+
+  CREATE TABLE IF NOT EXISTS puzzles (
+    room_code TEXT PRIMARY KEY,
+    image_url TEXT NOT NULL,
+    image_width INTEGER NOT NULL,
+    image_height INTEGER NOT NULL,
+    cols INTEGER NOT NULL,
+    rows INTEGER NOT NULL,
+    pieces_json TEXT NOT NULL DEFAULT '[]',
+    progress INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    FOREIGN KEY (room_code) REFERENCES rooms(code) ON DELETE CASCADE
+  );
 `);
+
+// Migração segura caso a tabela rooms já exista sem a coluna updated_at
+const roomCols = db.prepare('PRAGMA table_info(rooms)').all() as Array<{ name: string }>;
+if (!roomCols.some((c) => c.name === 'updated_at')) {
+  db.exec('ALTER TABLE rooms ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0');
+  db.exec('UPDATE rooms SET updated_at = created_at WHERE updated_at = 0');
+}
 
 export interface UserRow {
   id: string;
@@ -49,4 +73,18 @@ export interface RoomRow {
   invite_token: string;
   creator_id: string;
   created_at: number;
+  updated_at: number;
+}
+
+export interface PuzzleRow {
+  room_code: string;
+  image_url: string;
+  image_width: number;
+  image_height: number;
+  cols: number;
+  rows: number;
+  pieces_json: string;
+  progress: number;
+  created_at: number;
+  updated_at: number;
 }

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -5,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import express, { type Request, type Response, type NextFunction } from 'express';
 import cors from 'cors';
 import { Server as SocketIOServer } from 'socket.io';
+import { UPLOADS_DIR } from './db.js';
 import {
   createUser,
   findUserById,
@@ -18,13 +20,33 @@ import {
 import {
   addRoomMessage,
   addSocketToRoom,
+  clearRoomProposal,
   createRoom,
+  deleteRoomByCreator,
+  dropPiece,
   findRoomByCode,
+  getLivePuzzle,
   getRoomMessages,
+  getRoomPieceHolds,
+  getRoomPositions,
+  getRoomProposal,
+  grabPiece,
+  isProposalFullyApproved,
+  listSavedRoomsForUser,
+  movePiece,
+  releaseAllHoldsForUser,
+  removePlayerPositionIfOffline,
   removeSocketFromRoom,
+  savePuzzleForRoom,
+  saveUploadedImageDataUrl,
+  setRoomProposal,
   toPublicRoom,
+  updatePlayerPosition,
   verifyRoomAccess,
   type ChatMessage,
+  type PlayerPosition,
+  type PublicPuzzle,
+  type PuzzleProposal,
 } from './rooms.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -32,7 +54,10 @@ const PORT = Number(process.env.PORT || 3001);
 
 const app = express();
 app.use(cors({ origin: true, credentials: true }));
-app.use(express.json());
+app.use(express.json({ limit: '12mb' }));
+
+// Servir imagens enviadas para os quebra-cabeças
+app.use('/api/uploads', express.static(UPLOADS_DIR, { maxAge: '7d' }));
 
 interface AuthRequest extends Request {
   user?: PublicUser;
@@ -108,9 +133,24 @@ app.get('/api/auth/me', requireAuth, (req: AuthRequest, res: Response) => {
 
 // --- Room routes ---
 
+app.get('/api/rooms/mine', requireAuth, (req: AuthRequest, res: Response) => {
+  const rooms = listSavedRoomsForUser(req.user!.id);
+  res.json({ rooms });
+});
+
 app.post('/api/rooms', requireAuth, (req: AuthRequest, res: Response) => {
   const room = createRoom(req.user!.id);
   res.status(201).json({ room });
+});
+
+app.delete('/api/rooms/:code', requireAuth, (req: AuthRequest, res: Response) => {
+  const code = String(req.params.code ?? '').trim();
+  const deleted = deleteRoomByCreator(code, req.user!.id);
+  if (!deleted) {
+    res.status(404).json({ error: 'Sala não encontrada ou sem permissão.' });
+    return;
+  }
+  res.json({ ok: true });
 });
 
 app.get('/api/rooms/:code/info', (req: Request, res: Response) => {
@@ -131,6 +171,30 @@ app.post('/api/rooms/join', requireAuth, (req: AuthRequest, res: Response) => {
     return;
   }
   res.json({ room: toPublicRoom(room) });
+});
+
+app.post('/api/rooms/:code/upload', requireAuth, (req: AuthRequest, res: Response) => {
+  const code = String(req.params.code ?? '').trim();
+  const room = findRoomByCode(code);
+  if (!room) {
+    res.status(404).json({ error: 'Sala não encontrada.' });
+    return;
+  }
+  if (room.creator_id !== req.user!.id) {
+    res.status(403).json({ error: 'Apenas o líder da sala pode escolher a imagem.' });
+    return;
+  }
+  const { dataUrl } = req.body ?? {};
+  if (typeof dataUrl !== 'string') {
+    res.status(400).json({ error: 'Imagem inválida.' });
+    return;
+  }
+  try {
+    const imageUrl = saveUploadedImageDataUrl(code, dataUrl);
+    res.status(201).json({ imageUrl });
+  } catch (err) {
+    res.status(400).json({ error: err instanceof Error ? err.message : 'Erro ao salvar imagem.' });
+  }
 });
 
 // Serve built client in production if present
@@ -169,6 +233,20 @@ io.use((socket, next) => {
   next();
 });
 
+function finalizeApprovedProposal(code: string, proposal: PuzzleProposal): PublicPuzzle {
+  const puzzle = savePuzzleForRoom({
+    roomCode: code,
+    imageUrl: proposal.imageUrl,
+    imageWidth: proposal.imageWidth,
+    imageHeight: proposal.imageHeight,
+    cols: proposal.cols,
+    rows: proposal.rows,
+  });
+  clearRoomProposal(code);
+  io.to(`room:${code}`).emit('puzzle:approved', { code, puzzle });
+  return puzzle;
+}
+
 io.on('connection', (socket) => {
   const user = socket.data.user as PublicUser;
   let currentRoomCode: string | null = null;
@@ -178,19 +256,49 @@ io.on('connection', (socket) => {
     const code = currentRoomCode;
     currentRoomCode = null;
     socket.leave(`room:${code}`);
+
+    const room = findRoomByCode(code);
+    const releasedPieces = releaseAllHoldsForUser(code, user.id);
+    for (const pieceId of releasedPieces) {
+      io.to(`room:${code}`).emit('piece:released', { code, pieceId });
+    }
     const members = removeSocketFromRoom(code, socket.id);
+    removePlayerPositionIfOffline(code, user.id);
+
+    // Se o host (criador) saiu de vez da sala, desconecta todos os convidados da sessão
+    const hostStillInRoom = room ? members.some((m) => m.id === room.creator_id) : false;
+    if (room && room.creator_id === user.id && !hostStillInRoom) {
+      clearRoomProposal(code);
+      io.to(`room:${code}`).emit('room:closed', {
+        code,
+        reason: 'O líder saiu da sala.',
+      });
+      io.in(`room:${code}`).socketsLeave(`room:${code}`);
+      return;
+    }
+
     io.to(`room:${code}`).emit('room:members', { code, members });
+
+    // Se alguém saiu e os restantes já tinham aprovado a proposta, aprova automaticamente
+    const pending = getRoomProposal(code);
+    if (pending && isProposalFullyApproved(code)) {
+      finalizeApprovedProposal(code, pending);
+    }
   };
 
   socket.on(
     'room:join',
     (
-      payload: { code?: string; password?: string; inviteToken?: string },
+      payload: { code?: string },
       callback?: (response: {
         ok: boolean;
         error?: string;
         members?: PublicUser[];
         messages?: ChatMessage[];
+        puzzle?: PublicPuzzle | null;
+        proposal?: PuzzleProposal | null;
+        positions?: Record<string, PlayerPosition>;
+        holds?: Record<number, string>;
       }) => void
     ) => {
       const code = typeof payload?.code === 'string' ? payload.code.trim() : '';
@@ -211,11 +319,218 @@ io.on('connection', (socket) => {
       socket.join(`room:${code}`);
       const members = addSocketToRoom(code, socket.id, user);
       const messages = getRoomMessages(code);
+      const puzzle = getLivePuzzle(code);
+      const proposal = getRoomProposal(code);
+      const positions = getRoomPositions(code);
+      const holds = getRoomPieceHolds(code);
+
       io.to(`room:${code}`).emit('room:members', { code, members });
-      callback?.({ ok: true, members, messages });
+      callback?.({ ok: true, members, messages, puzzle, proposal, positions, holds });
     }
   );
 
+  // Movimento do avatar 3D na mesa
+  socket.on('player:move', (payload: { x?: number; z?: number }) => {
+    if (!currentRoomCode) return;
+    const x = typeof payload?.x === 'number' && Number.isFinite(payload.x) ? payload.x : 0;
+    const z = typeof payload?.z === 'number' && Number.isFinite(payload.z) ? payload.z : 0;
+    const clampedX = Math.max(-25, Math.min(25, x));
+    const clampedZ = Math.max(-25, Math.min(25, z));
+    updatePlayerPosition(currentRoomCode, user.id, { x: clampedX, z: clampedZ });
+    socket.to(`room:${currentRoomCode}`).emit('player:moved', {
+      code: currentRoomCode,
+      userId: user.id,
+      x: clampedX,
+      z: clampedZ,
+    });
+  });
+
+  // Propor imagem + quantidade de peças para aprovação da sala
+  socket.on(
+    'puzzle:propose',
+    (
+      payload: {
+        imageUrl?: string;
+        imageWidth?: number;
+        imageHeight?: number;
+        cols?: number;
+        rows?: number;
+      },
+      callback?: (res: { ok: boolean; error?: string }) => void
+    ) => {
+      if (!currentRoomCode) {
+        callback?.({ ok: false, error: 'Você não está em uma sala.' });
+        return;
+      }
+      const room = findRoomByCode(currentRoomCode);
+      if (!room || room.creator_id !== user.id) {
+        callback?.({ ok: false, error: 'Apenas o líder da sala pode escolher a imagem.' });
+        return;
+      }
+      const { imageUrl, imageWidth, imageHeight, cols, rows } = payload ?? {};
+      if (
+        typeof imageUrl !== 'string' ||
+        !imageUrl.startsWith('/api/uploads/') ||
+        typeof imageWidth !== 'number' ||
+        typeof imageHeight !== 'number' ||
+        typeof cols !== 'number' ||
+        typeof rows !== 'number' ||
+        cols < 2 ||
+        rows < 2 ||
+        cols * rows > 400
+      ) {
+        callback?.({ ok: false, error: 'Dados do quebra-cabeça inválidos.' });
+        return;
+      }
+
+      const proposal: PuzzleProposal = {
+        id: crypto.randomUUID(),
+        roomCode: currentRoomCode,
+        proposedBy: user,
+        imageUrl,
+        imageWidth: Math.round(imageWidth),
+        imageHeight: Math.round(imageHeight),
+        cols: Math.round(cols),
+        rows: Math.round(rows),
+        pieceCount: Math.round(cols) * Math.round(rows),
+        approvals: [user.id],
+        createdAt: Date.now(),
+      };
+
+      setRoomProposal(proposal);
+
+      if (isProposalFullyApproved(currentRoomCode)) {
+        finalizeApprovedProposal(currentRoomCode, proposal);
+      } else {
+        io.to(`room:${currentRoomCode}`).emit('puzzle:proposal', {
+          code: currentRoomCode,
+          proposal,
+        });
+      }
+      callback?.({ ok: true });
+    }
+  );
+
+  // Votar (aprovar ou recusar) a imagem proposta
+  socket.on(
+    'puzzle:vote',
+    (
+      payload: { proposalId?: string; approve?: boolean },
+      callback?: (res: { ok: boolean; error?: string }) => void
+    ) => {
+      if (!currentRoomCode) {
+        callback?.({ ok: false, error: 'Você não está em uma sala.' });
+        return;
+      }
+      const proposal = getRoomProposal(currentRoomCode);
+      if (!proposal || proposal.id !== payload?.proposalId) {
+        callback?.({ ok: false, error: 'Proposta não está mais ativa.' });
+        return;
+      }
+
+      if (!payload.approve) {
+        clearRoomProposal(currentRoomCode);
+        io.to(`room:${currentRoomCode}`).emit('puzzle:rejected', {
+          code: currentRoomCode,
+          by: user,
+        });
+        callback?.({ ok: true });
+        return;
+      }
+
+      if (!proposal.approvals.includes(user.id)) {
+        proposal.approvals.push(user.id);
+      }
+
+      if (isProposalFullyApproved(currentRoomCode)) {
+        finalizeApprovedProposal(currentRoomCode, proposal);
+      } else {
+        io.to(`room:${currentRoomCode}`).emit('puzzle:proposal', {
+          code: currentRoomCode,
+          proposal,
+        });
+      }
+      callback?.({ ok: true });
+    }
+  );
+
+  // Pegar, mover e soltar peças/blocos do quebra-cabeça em tempo real
+  socket.on(
+    'piece:grab',
+    (
+      payload: { pieceId?: number },
+      callback?: (res: { ok: boolean; pieceIds?: number[] }) => void
+    ) => {
+      if (!currentRoomCode || typeof payload?.pieceId !== 'number') {
+        callback?.({ ok: false });
+        return;
+      }
+      const pieceIds = grabPiece(currentRoomCode, payload.pieceId, user.id);
+      if (pieceIds) {
+        io.to(`room:${currentRoomCode}`).emit('piece:held', {
+          code: currentRoomCode,
+          pieceIds,
+          userId: user.id,
+        });
+        callback?.({ ok: true, pieceIds });
+      } else {
+        callback?.({ ok: false });
+      }
+    }
+  );
+
+  socket.on('piece:move', (payload: { pieceId?: number; x?: number; z?: number }) => {
+    if (
+      !currentRoomCode ||
+      typeof payload?.pieceId !== 'number' ||
+      typeof payload?.x !== 'number' ||
+      typeof payload?.z !== 'number'
+    ) {
+      return;
+    }
+    const updates = movePiece(currentRoomCode, payload.pieceId, user.id, payload.x, payload.z);
+    if (!updates) return;
+    socket.to(`room:${currentRoomCode}`).emit('piece:moved', {
+      code: currentRoomCode,
+      updates,
+      userId: user.id,
+    });
+  });
+
+  socket.on(
+    'piece:drop',
+    (
+      payload: { pieceId?: number; x?: number; z?: number },
+      callback?: (res: { ok: boolean; snapped?: boolean }) => void
+    ) => {
+      if (
+        !currentRoomCode ||
+        typeof payload?.pieceId !== 'number' ||
+        typeof payload?.x !== 'number' ||
+        typeof payload?.z !== 'number'
+      ) {
+        callback?.({ ok: false });
+        return;
+      }
+      const result = dropPiece(currentRoomCode, payload.pieceId, user.id, payload.x, payload.z);
+      if (!result) {
+        callback?.({ ok: false });
+        return;
+      }
+      io.to(`room:${currentRoomCode}`).emit('piece:dropped', {
+        code: currentRoomCode,
+        pieces: result.pieces,
+        releasedIds: result.releasedIds,
+        snapped: result.snapped,
+        progress: result.progress,
+        completed: result.completed,
+        userId: user.id,
+      });
+      callback?.({ ok: true, snapped: result.snapped });
+    }
+  );
+
+  // Chat em tempo real (máximo 200 caracteres)
   socket.on(
     'chat:send',
     (
@@ -231,7 +546,7 @@ io.on('connection', (socket) => {
         callback?.({ ok: false, error: 'Mensagem vazia.' });
         return;
       }
-      const cleanText = raw.slice(0, 400);
+      const cleanText = raw.slice(0, 200);
       const message = addRoomMessage(currentRoomCode, user, cleanText);
       io.to(`room:${currentRoomCode}`).emit('chat:message', {
         code: currentRoomCode,
@@ -251,5 +566,5 @@ io.on('connection', (socket) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`Preu Lulu API + Socket.IO rodando em http://localhost:${PORT}`);
+  console.log(`PreuLulu API + Socket.IO rodando em http://localhost:${PORT}`);
 });
