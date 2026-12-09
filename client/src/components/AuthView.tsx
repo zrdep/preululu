@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { AlertCircle, Eye, EyeOff } from 'lucide-react';
+import { AlertCircle, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { loginUser, registerUser, type User } from '../lib/api';
 
 interface AuthViewProps {
@@ -35,7 +35,9 @@ export function AuthView({ inviteCode, onAuthenticated }: AuthViewProps) {
 
   return (
     <main className="center-stage">
-      <section className="panel auth-card ui-interactive" aria-label="Acesso à conta">
+      <section className="panel studio-card auth-card ui-interactive" aria-label="Acesso à conta">
+        <div className="card-top-sheen" aria-hidden="true" />
+
         <header className="brand-header">
           <img
             src="/logo-preu-lulu.svg"
@@ -47,7 +49,7 @@ export function AuthView({ inviteCode, onAuthenticated }: AuthViewProps) {
         {inviteCode && (
           <div className="invite-banner" role="status">
             <span>
-              Convite para a sala <strong>{inviteCode}</strong>
+              Sala <strong>{inviteCode}</strong>
             </span>
           </div>
         )}
@@ -87,7 +89,7 @@ export function AuthView({ inviteCode, onAuthenticated }: AuthViewProps) {
               name="username"
               type="text"
               className="input"
-              placeholder="Seu nome de usuário"
+              placeholder="Seu nome"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               autoComplete="username"
@@ -109,7 +111,7 @@ export function AuthView({ inviteCode, onAuthenticated }: AuthViewProps) {
                 name="password"
                 type={showPassword ? 'text' : 'password'}
                 className="input has-toggle"
-                placeholder="Sua senha"
+                placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete={isRegister ? 'new-password' : 'current-password'}
@@ -137,14 +139,17 @@ export function AuthView({ inviteCode, onAuthenticated }: AuthViewProps) {
             </div>
           )}
 
-          <button type="submit" className="btn btn-primary" disabled={loading}>
-            {loading
-              ? isRegister
-                ? 'Criando...'
-                : 'Entrando...'
-              : isRegister
-                ? 'Criar conta'
-                : 'Entrar'}
+          <button type="submit" className="btn btn-primary btn-elevated" disabled={loading}>
+            <span>
+              {loading
+                ? isRegister
+                  ? 'Criando...'
+                  : 'Entrando...'
+                : isRegister
+                  ? 'Criar conta'
+                  : 'Entrar'}
+            </span>
+            {!loading && <ArrowRight size={17} aria-hidden="true" />}
           </button>
         </form>
       </section>

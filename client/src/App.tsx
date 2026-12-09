@@ -15,6 +15,7 @@ import {
 import { connectSocket, disconnectSocket, getSocket } from './lib/socket';
 import { playCompleteSound, playSnapSound } from './lib/sound';
 import { Scene3D, type MoveVector, type SpeechBubbleState } from './components/Scene3D';
+import { StudioBackdrop } from './components/StudioBackdrop';
 import { AuthView } from './components/AuthView';
 import { LobbyView } from './components/LobbyView';
 import { RoomView } from './components/RoomView';
@@ -489,7 +490,7 @@ export function App() {
 
   return (
     <>
-      {isInRoom && user && (
+      {isInRoom && user ? (
         <Scene3D
           puzzle={puzzle}
           members={members.length > 0 ? members : [user]}
@@ -503,6 +504,8 @@ export function App() {
           onMovePiece={handleMovePiece}
           onDropPiece={handleDropPiece}
         />
+      ) : (
+        <StudioBackdrop />
       )}
 
       <div className="ui-layer">
