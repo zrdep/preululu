@@ -18,6 +18,68 @@ export interface ChatMessage {
   createdAt: number;
 }
 
+export interface SavedRoomSummary {
+  code: string;
+  creatorId: string;
+  updatedAt: number;
+  imageUrl: string | null;
+  cols: number | null;
+  rows: number | null;
+  progress: number;
+}
+
+export interface PuzzlePieceState {
+  id: number;
+  row: number;
+  col: number;
+  x: number;
+  z: number;
+  locked: boolean;
+  groupId: number;
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
+export interface PublicPuzzle {
+  roomCode: string;
+  imageUrl: string;
+  imageWidth: number;
+  imageHeight: number;
+  cols: number;
+  rows: number;
+  pieceCount: number;
+  pieceWidth: number;
+  pieceDepth: number;
+  boardWidth: number;
+  boardDepth: number;
+  tableWidth: number;
+  tableDepth: number;
+  pieces: PuzzlePieceState[];
+  progress: number;
+  updatedAt: number;
+}
+
+export interface PuzzleProposal {
+  id: string;
+  roomCode: string;
+  proposedBy: User;
+  imageUrl: string;
+  imageWidth: number;
+  imageHeight: number;
+  cols: number;
+  rows: number;
+  pieceCount: number;
+  approvals: string[];
+  createdAt: number;
+}
+
+export interface PlayerPosition {
+  x: number;
+  z: number;
+}
+
 const TOKEN_STORAGE_KEY = 'preu_lulu_token';
 
 export function getStoredToken(): string | null {
@@ -84,6 +146,23 @@ export async function joinRoomApi(payload: { code: string }): Promise<{ room: Ro
 
 export async function getRoomInfo(code: string): Promise<{ exists: boolean; code: string }> {
   return request(`/api/rooms/${encodeURIComponent(code)}/info`);
+}
+
+export async function fetchMySavedRooms(): Promise<{ rooms: SavedRoomSummary[] }> {
+  return request('/api/rooms/mine');
+}
+
+export async function deleteSavedRoom(code: string): Promise<{ ok: boolean }> {
+  return request(`/api/rooms/${encodeURIComponent(code)}`, {
+    method: 'DELETE',
+  });
+}
+
+export async function uploadRoomImage(code: string, dataUrl: string): Promise<{ imageUrl: string }> {
+  return request(`/api/rooms/${encodeURIComponent(code)}/upload`, {
+    method: 'POST',
+    body: JSON.stringify({ dataUrl }),
+  });
 }
 
 export function buildInviteUrl(code: string): string {
