@@ -345,12 +345,6 @@ function PlayerOrb({ member, targetPos, orbWorldPositionsRef }: PlayerOrbProps) 
           metalness={0.14}
         />
       </mesh>
-
-      {/* Anel sutil na base */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.32, 0]}>
-        <ringGeometry args={[0.24, 0.29, 32]} />
-        <meshBasicMaterial color={member.color} transparent opacity={0.45} />
-      </mesh>
     </group>
   );
 }

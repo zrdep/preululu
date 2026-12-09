@@ -89,8 +89,8 @@ export function computePuzzleLayout(
   tableDepth: number;
 } {
   const total = cols * rows;
-  // Tamanho proporcional às bolinhas dos jogadores (~0.44 diâmetro) — nem minúsculo nem gigante
-  const baseUnit = total <= 36 ? 0.94 : total <= 80 ? 0.84 : 0.74;
+  // Peças maiores e mais confortáveis para enxergar bem os detalhes da imagem
+  const baseUnit = total <= 36 ? 1.28 : total <= 80 ? 1.12 : 0.96;
   const imgAspect = Math.max(0.45, Math.min(2.2, imageWidth / Math.max(1, imageHeight)));
   const gridAspect = cols / rows;
 

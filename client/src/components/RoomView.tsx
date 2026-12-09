@@ -1,5 +1,5 @@
 import { useState, type MutableRefObject } from 'react';
-import { Check, Copy, Link2, LogOut, X } from 'lucide-react';
+import { Check, Copy, Eye, EyeOff, Link2, LogOut, X } from 'lucide-react';
 import {
   buildInviteUrl,
   type ChatMessage,
@@ -53,6 +53,7 @@ export function RoomView({
 }: RoomViewProps) {
   const [copied, setCopied] = useState(false);
   const [showCreatedBanner, setShowCreatedBanner] = useState(justCreated);
+  const [showPreview, setShowPreview] = useState(false);
 
   const inviteUrl = buildInviteUrl(room.code);
 
@@ -90,6 +91,21 @@ export function RoomView({
               <span className="room-code-label">
                 {puzzle.pieces.filter((p) => p.locked).length}/{puzzle.pieceCount} · {puzzle.progress}%
               </span>
+              {puzzle.progress < 100 && (
+                <>
+                  <div className="hud-divider" />
+                  <button
+                    type="button"
+                    className={`btn-hud btn-hud-invite ${showPreview ? 'preview-active' : ''}`}
+                    onClick={() => setShowPreview((prev) => !prev)}
+                    aria-pressed={showPreview}
+                    title={showPreview ? 'Ocultar prévia da imagem' : 'Mostrar prévia da imagem'}
+                  >
+                    {showPreview ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
+                    Prévia
+                  </button>
+                </>
+              )}
             </>
           )}
           <div className="hud-divider" />
@@ -120,6 +136,25 @@ export function RoomView({
           <AvatarStack members={displayMembers} currentUserId={currentUser.id} />
         </div>
       </div>
+
+      {/* Card flutuante de prévia da imagem (quando ativado no botão Prévia) */}
+      {puzzle && showPreview && puzzle.progress < 100 && (
+        <aside className="panel preview-float-card ui-interactive" aria-label="Prévia da imagem">
+          <div className="preview-float-head">
+            <span>Prévia da imagem</span>
+            <button
+              type="button"
+              className="btn-hud btn-hud-leave"
+              onClick={() => setShowPreview(false)}
+              aria-label="Fechar prévia"
+              style={{ padding: 4 }}
+            >
+              <X size={15} aria-hidden="true" />
+            </button>
+          </div>
+          <img src={puzzle.imageUrl} alt="Prévia da imagem do quebra-cabeça" className="preview-float-img" />
+        </aside>
+      )}
 
       {/* Botão de escolher imagem (topo central, só líder) ou modal de aprovação */}
       <PuzzleSetupOverlay

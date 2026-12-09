@@ -564,6 +564,46 @@ input {
   color: #bbf7d0;
 }
 
+.btn-hud-invite.preview-active {
+  background: #fafafa;
+  color: #111115;
+  border-color: #fafafa;
+}
+
+/* Card flutuante de prévia da imagem */
+.preview-float-card {
+  position: fixed;
+  top: 72px;
+  left: 20px;
+  z-index: 24;
+  width: 260px;
+  max-width: calc(100vw - 40px);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.preview-float-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-display);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 0 2px;
+}
+
+.preview-float-img {
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.35);
+  display: block;
+}
+
 .btn-hud-leave {
   background: transparent;
   color: var(--text-muted);

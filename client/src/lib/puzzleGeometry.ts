@@ -92,8 +92,8 @@ export function createPuzzlePieceGeometry(
   const meshGeometry = new THREE.ExtrudeGeometry(shape, {
     depth: PIECE_THICKNESS,
     bevelEnabled: true,
-    bevelThickness: 0.009,
-    bevelSize: 0.005,
+    bevelThickness: 0.008,
+    bevelSize: 0.0035,
     bevelSegments: 2,
     curveSegments: 14,
   });
@@ -113,18 +113,18 @@ export function createPuzzlePieceGeometry(
   }
   uvAttr.needsUpdate = true;
 
-  // Micro-encolhimento de ~1.4% em XZ para deixar uma divisão limpa (~2px) visível entre peças encaixadas
-  meshGeometry.scale(0.986, 1, 0.986);
+  // Micro-encolhimento sutil (~0.6%) para deixar uma divisão bem fina (~1px) entre peças encaixadas
+  meshGeometry.scale(0.994, 1, 0.994);
   meshGeometry.computeVertexNormals();
 
   // Contorno 2D da silhueta flutuando logo acima da face superior da peça
   const pts2d = shape.getSpacedPoints(88);
   const outlinePositions = new Float32Array(pts2d.length * 3);
-  const outlineY = PIECE_THICKNESS + 0.014;
+  const outlineY = PIECE_THICKNESS + 0.012;
   for (let i = 0; i < pts2d.length; i++) {
-    outlinePositions[i * 3] = pts2d[i].x * 0.986;
+    outlinePositions[i * 3] = pts2d[i].x * 0.994;
     outlinePositions[i * 3 + 1] = outlineY;
-    outlinePositions[i * 3 + 2] = -pts2d[i].y * 0.986;
+    outlinePositions[i * 3 + 2] = -pts2d[i].y * 0.994;
   }
   const outlineGeometry = new THREE.BufferGeometry();
   outlineGeometry.setAttribute('position', new THREE.BufferAttribute(outlinePositions, 3));

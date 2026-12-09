@@ -114,12 +114,12 @@ function PieceItem({
     groupRef.current.position.copy(currentPos.current);
   });
 
-  // Linha fina escura permanente (~2px visual) para sempre distinguir a divisão entre peças encaixadas
+  // Linha fina escura permanente (~1px visual) para distinguir discretamente a divisão entre peças encaixadas
   const seamLine = useMemo(() => {
     const mat = new THREE.LineBasicMaterial({
       color: '#0d0d10',
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.28,
     });
     return new THREE.LineLoop(outlineGeometry, mat);
   }, [outlineGeometry]);
