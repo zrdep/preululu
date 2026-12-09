@@ -1,6 +1,14 @@
-import { useState, type FormEvent } from 'react';
-import { AlertCircle, ArrowRight, DoorOpen, LogOut, Plus } from 'lucide-react';
-import { createRoomApi, joinRoomApi, type Room, type User } from '../lib/api';
+import { useEffect, useState, type FormEvent } from 'react';
+import { AlertCircle, ArrowRight, DoorOpen, FolderOpen, LogOut, Plus, Trash2 } from 'lucide-react';
+import {
+  createRoomApi,
+  deleteSavedRoom,
+  fetchMySavedRooms,
+  joinRoomApi,
+  type Room,
+  type SavedRoomSummary,
+  type User,
+} from '../lib/api';
 
 interface LobbyViewProps {
   user: User;
@@ -16,6 +24,23 @@ export function LobbyView({ user, prefillCode, onEnterRoom, onLogout }: LobbyVie
   const [joinCode, setJoinCode] = useState(prefillCode ?? '');
   const [joinError, setJoinError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
+
+  const [savedRooms, setSavedRooms] = useState<SavedRoomSummary[]>([]);
+  const [openingCode, setOpeningCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchMySavedRooms()
+      .then(({ rooms }) => {
+        if (!cancelled) setSavedRooms(rooms);
+      })
+      .catch(() => {
+        // Silencioso se ainda não houver salas
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleCreate = async () => {
     setCreateError(null);
@@ -43,6 +68,25 @@ export function LobbyView({ user, prefillCode, onEnterRoom, onLogout }: LobbyVie
       setJoinError(err instanceof Error ? err.message : 'Não foi possível entrar na sala.');
     } finally {
       setJoining(false);
+    }
+  };
+
+  const handleResumeRoom = async (code: string) => {
+    setOpeningCode(code);
+    try {
+      const { room } = await joinRoomApi({ code });
+      onEnterRoom(room, false);
+    } catch {
+      setOpeningCode(null);
+    }
+  };
+
+  const handleDeleteRoom = async (code: string) => {
+    try {
+      await deleteSavedRoom(code);
+      setSavedRooms((prev) => prev.filter((r) => r.code !== code));
+    } catch {
+      // ignora
     }
   };
 
@@ -153,6 +197,60 @@ export function LobbyView({ user, prefillCode, onEnterRoom, onLogout }: LobbyVie
             </form>
           </section>
         </div>
+
+        {/* Salas salvas do líder */}
+        {savedRooms.length > 0 && (
+          <section className="panel saved-rooms-panel" aria-labelledby="saved-rooms-title">
+            <div className="saved-rooms-head">
+              <FolderOpen size={18} aria-hidden="true" />
+              <h3 id="saved-rooms-title">Suas salas salvas</h3>
+            </div>
+
+            <div className="saved-rooms-list">
+              {savedRooms.map((item) => (
+                <div key={item.code} className="saved-room-row">
+                  <div className="saved-room-left">
+                    {item.imageUrl ? (
+                      <img src={item.imageUrl} alt={`Sala ${item.code}`} className="saved-room-thumb" />
+                    ) : (
+                      <div className="saved-room-thumb placeholder">PL</div>
+                    )}
+                    <div className="saved-room-info">
+                      <span className="saved-room-code">Sala {item.code}</span>
+                      <span className="saved-room-meta">
+                        {item.cols && item.rows
+                          ? `${item.cols * item.rows} peças · ${item.progress}% montado`
+                          : 'Sem imagem ainda'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="saved-room-actions">
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      style={{ padding: '8px 14px', fontSize: '0.88rem' }}
+                      disabled={openingCode === item.code}
+                      onClick={() => handleResumeRoom(item.code)}
+                    >
+                      {openingCode === item.code ? 'Abrindo...' : 'Continuar'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-ghost"
+                      style={{ padding: '8px 10px' }}
+                      onClick={() => handleDeleteRoom(item.code)}
+                      title="Excluir sala salva"
+                      aria-label={`Excluir sala ${item.code}`}
+                    >
+                      <Trash2 size={15} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </main>
   );

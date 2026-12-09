@@ -154,16 +154,21 @@ export function RoomChat({ messages, currentUser, onSendMessage }: RoomChatProps
           </div>
 
           <form className="chat-form" onSubmit={handleSubmit}>
-            <input
-              type="text"
-              className="input chat-input"
-              placeholder="Escreva uma mensagem..."
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              maxLength={400}
-              autoComplete="off"
-              aria-label="Mensagem do chat"
-            />
+            <div className="chat-input-wrap">
+              <input
+                type="text"
+                className="input chat-input"
+                placeholder="Escreva uma mensagem..."
+                value={text}
+                onChange={(e) => setText(e.target.value.slice(0, 200))}
+                maxLength={200}
+                autoComplete="off"
+                aria-label="Mensagem do chat"
+              />
+              {text.length >= 140 && (
+                <span className="chat-char-count">{text.length}/200</span>
+              )}
+            </div>
             <button
               type="submit"
               className="btn btn-primary chat-send"
