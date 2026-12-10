@@ -44,13 +44,14 @@ function createWalnutWoodTextures(): {
   roughCanvas.height = height;
   const rCtx = roughCanvas.getContext('2d')!;
 
-  cCtx.fillStyle = '#5B402D';
+  // Base nogueira quente acetinada (mais harmônica, sem listras agressivas)
+  cCtx.fillStyle = '#4B3425';
   cCtx.fillRect(0, 0, width, height);
 
   bCtx.fillStyle = '#808080';
   bCtx.fillRect(0, 0, width, height);
 
-  rCtx.fillStyle = '#B0B0B0';
+  rCtx.fillStyle = '#9E9E9E';
   rCtx.fillRect(0, 0, width, height);
 
   let seed = 4219;
@@ -59,49 +60,52 @@ function createWalnutWoodTextures(): {
     return (seed - 1) / 2147483646;
   };
 
-  const plankCount = 7;
+  const plankCount = 6;
   const plankH = height / plankCount;
   const plankTones = [
-    [96, 68, 48],
-    [84, 59, 41],
-    [104, 74, 52],
-    [80, 56, 39],
-    [98, 70, 49],
-    [88, 62, 43],
-    [102, 72, 51],
+    [79, 55, 39],
+    [73, 50, 35],
+    [83, 58, 42],
+    [75, 52, 37],
+    [81, 57, 40],
+    [72, 49, 35],
   ];
 
   for (let p = 0; p < plankCount; p++) {
     const y0 = p * plankH;
     const [r, g, b] = plankTones[p % plankTones.length];
-    cCtx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+    const grad = cCtx.createLinearGradient(0, y0, width, y0 + plankH);
+    grad.addColorStop(0, `rgb(${r}, ${g}, ${b})`);
+    grad.addColorStop(0.5, `rgb(${r + 5}, ${g + 4}, ${b + 3})`);
+    grad.addColorStop(1, `rgb(${r - 3}, ${g - 2}, ${b - 2})`);
+    cCtx.fillStyle = grad;
     cCtx.fillRect(0, y0, width, plankH);
 
-    const knotX = rand() * width;
-    const knotY = y0 + (0.25 + rand() * 0.5) * plankH;
-    const knotStrength = 8 + rand() * 14;
+    const knotX = (0.15 + rand() * 0.7) * width;
+    const knotY = y0 + (0.28 + rand() * 0.44) * plankH;
+    const knotStrength = 6 + rand() * 10;
 
-    for (let i = 0; i < 68; i++) {
-      const baseY = y0 + (i / 68) * plankH;
-      const dark = rand() > 0.45;
-      const alpha = 0.08 + rand() * 0.14;
+    for (let i = 0; i < 82; i++) {
+      const baseY = y0 + (i / 82) * plankH;
+      const dark = rand() > 0.42;
+      const alpha = 0.05 + rand() * 0.1;
       cCtx.strokeStyle = dark
-        ? `rgba(34, 21, 12, ${alpha})`
-        : `rgba(148, 112, 82, ${alpha * 0.7})`;
-      cCtx.lineWidth = 0.8 + rand() * 2.2;
+        ? `rgba(26, 15, 9, ${alpha})`
+        : `rgba(146, 108, 76, ${alpha * 0.65})`;
+      cCtx.lineWidth = 0.7 + rand() * 1.9;
 
       bCtx.strokeStyle = dark
-        ? `rgba(42, 42, 42, ${alpha * 1.4})`
-        : `rgba(190, 190, 190, ${alpha * 0.9})`;
+        ? `rgba(48, 48, 48, ${alpha * 1.25})`
+        : `rgba(182, 182, 182, ${alpha * 0.8})`;
       bCtx.lineWidth = cCtx.lineWidth;
 
       rCtx.strokeStyle = dark
-        ? `rgba(210, 210, 210, ${alpha})`
-        : `rgba(140, 140, 140, ${alpha})`;
+        ? `rgba(198, 198, 198, ${alpha})`
+        : `rgba(130, 130, 130, ${alpha})`;
       rCtx.lineWidth = cCtx.lineWidth;
 
       const phase = rand() * Math.PI * 2;
-      const freq = 0.004 + rand() * 0.006;
+      const freq = 0.003 + rand() * 0.005;
 
       cCtx.beginPath();
       bCtx.beginPath();
@@ -111,8 +115,8 @@ function createWalnutWoodTextures(): {
         const dx = x - knotX;
         const dy = baseY - knotY;
         const dist = Math.sqrt(dx * dx + dy * dy);
-        const knotWarp = Math.exp(-(dist * dist) / 7500) * knotStrength * Math.sign(dy || 1);
-        const wave = Math.sin(x * freq + phase) * 3.5 + knotWarp;
+        const knotWarp = Math.exp(-(dist * dist) / 9000) * knotStrength * Math.sign(dy || 1);
+        const wave = Math.sin(x * freq + phase) * 2.8 + Math.sin(x * freq * 2.3 + phase) * 1.1 + knotWarp;
         const py = Math.max(y0 + 1, Math.min(y0 + plankH - 1, baseY + wave));
 
         if (x === 0) {
@@ -130,22 +134,24 @@ function createWalnutWoodTextures(): {
       rCtx.stroke();
     }
 
-    for (let s = 0; s < 220; s++) {
+    // Poros sutis da madeira
+    for (let s = 0; s < 260; s++) {
       const px = rand() * width;
       const py = y0 + rand() * plankH;
-      const len = 6 + rand() * 22;
-      cCtx.fillStyle = 'rgba(28, 16, 9, 0.16)';
+      const len = 8 + rand() * 24;
+      cCtx.fillStyle = 'rgba(22, 12, 7, 0.11)';
       cCtx.fillRect(px, py, len, 1);
-      bCtx.fillStyle = 'rgba(55, 55, 55, 0.24)';
+      bCtx.fillStyle = 'rgba(60, 60, 60, 0.2)';
       bCtx.fillRect(px, py, len, 1);
     }
 
-    cCtx.fillStyle = 'rgba(24, 14, 8, 0.65)';
-    cCtx.fillRect(0, y0, width, 2);
-    bCtx.fillStyle = 'rgba(18, 18, 18, 0.85)';
-    bCtx.fillRect(0, y0, width, 2.5);
-    rCtx.fillStyle = 'rgba(235, 235, 235, 0.75)';
-    rCtx.fillRect(0, y0, width, 2.5);
+    // Junção fina e discreta entre tábuas
+    cCtx.fillStyle = 'rgba(22, 13, 8, 0.34)';
+    cCtx.fillRect(0, y0, width, 1.5);
+    bCtx.fillStyle = 'rgba(32, 32, 32, 0.6)';
+    bCtx.fillRect(0, y0, width, 1.8);
+    rCtx.fillStyle = 'rgba(220, 220, 220, 0.55)';
+    rCtx.fillRect(0, y0, width, 1.8);
   }
 
   const configure = (canvas: HTMLCanvasElement, isColor: boolean) => {
@@ -165,6 +171,72 @@ function createWalnutWoodTextures(): {
     bumpMap: configure(bumpCanvas, false),
     roughnessMap: configure(roughCanvas, false),
   };
+}
+
+/**
+ * Cria um tampo retangular com cantos arredondados e borda chanfrada (bevel),
+ * com UVs mapeados de forma limpa no plano XZ para a textura de madeira não distorcer.
+ */
+function createRoundedSlabGeometry(
+  width: number,
+  height: number,
+  depth: number,
+  cornerRadius: number,
+  bevel: number
+): THREE.ExtrudeGeometry {
+  const safeBevel = Math.min(bevel, height * 0.42, width * 0.1, depth * 0.1);
+  const innerW = Math.max(0.1, width - safeBevel * 2);
+  const innerD = Math.max(0.1, depth - safeBevel * 2);
+  const r = Math.min(cornerRadius, innerW * 0.45, innerD * 0.45);
+  const hw = innerW / 2;
+  const hd = innerD / 2;
+
+  const shape = new THREE.Shape();
+  shape.moveTo(-hw + r, -hd);
+  shape.lineTo(hw - r, -hd);
+  shape.quadraticCurveTo(hw, -hd, hw, -hd + r);
+  shape.lineTo(hw, hd - r);
+  shape.quadraticCurveTo(hw, hd, hw - r, hd);
+  shape.lineTo(-hw + r, hd);
+  shape.quadraticCurveTo(-hw, hd, -hw, hd - r);
+  shape.lineTo(-hw, -hd + r);
+  shape.quadraticCurveTo(-hw, -hd, -hw + r, -hd);
+
+  const geom = new THREE.ExtrudeGeometry(shape, {
+    depth: Math.max(0.02, height - safeBevel * 2),
+    bevelEnabled: true,
+    bevelThickness: safeBevel,
+    bevelSize: safeBevel,
+    bevelSegments: 4,
+    curveSegments: 14,
+  });
+
+  geom.center();
+  geom.rotateX(-Math.PI / 2);
+  geom.computeVertexNormals();
+
+  const pos = geom.attributes.position;
+  const norm = geom.attributes.normal;
+  const uv = geom.attributes.uv;
+  const invW = 1 / Math.max(0.01, width);
+  const invD = 1 / Math.max(0.01, depth);
+
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const ny = norm.getY(i);
+
+    if (Math.abs(ny) > 0.55) {
+      uv.setXY(i, x * invW + 0.5, z * invD + 0.5);
+    } else {
+      const along = Math.abs(norm.getX(i)) > Math.abs(norm.getZ(i)) ? z * invD : x * invW;
+      uv.setXY(i, along + 0.5, y / Math.max(0.01, height) + 0.5);
+    }
+  }
+  uv.needsUpdate = true;
+
+  return geom;
 }
 
 /**
@@ -232,8 +304,24 @@ function WoodTable({ tableSize, boardSize, hasPuzzle }: WoodTableProps) {
   const tableD = tableSize.depth;
   const topThickness = 0.32;
   const legH = 4.2;
-  const legOffsetX = Math.max(0.8, tableW / 2 - 0.65);
-  const legOffsetZ = Math.max(0.8, tableD / 2 - 0.55);
+  const legOffsetX = Math.max(0.9, tableW / 2 - 0.85);
+  const legOffsetZ = Math.max(0.9, tableD / 2 - 0.75);
+  const splayAngle = 0.075; // leve inclinação mid-century nos pés
+
+  const topGeom = useMemo(
+    () => createRoundedSlabGeometry(tableW, topThickness, tableD, 0.34, 0.045),
+    [tableW, tableD]
+  );
+
+  const brassTrimGeom = useMemo(
+    () => createRoundedSlabGeometry(tableW - 0.22, 0.036, tableD - 0.22, 0.26, 0.012),
+    [tableW, tableD]
+  );
+
+  const apronGeom = useMemo(
+    () => createRoundedSlabGeometry(tableW - 0.56, 0.2, tableD - 0.56, 0.2, 0.025),
+    [tableW, tableD]
+  );
 
   const areaEdges = useMemo(
     () => new THREE.EdgesGeometry(new THREE.BoxGeometry(boardSize.width, 0.001, boardSize.depth)),
@@ -241,45 +329,99 @@ function WoodTable({ tableSize, boardSize, hasPuzzle }: WoodTableProps) {
   );
 
   useEffect(() => {
-    return () => areaEdges.dispose();
-  }, [areaEdges]);
+    return () => {
+      topGeom.dispose();
+      brassTrimGeom.dispose();
+      apronGeom.dispose();
+      areaEdges.dispose();
+    };
+  }, [topGeom, brassTrimGeom, apronGeom, areaEdges]);
+
+  const legs: Array<[number, number, number, number]> = [
+    [-legOffsetX, -legOffsetZ, -1, -1],
+    [legOffsetX, -legOffsetZ, 1, -1],
+    [-legOffsetX, legOffsetZ, -1, 1],
+    [legOffsetX, legOffsetZ, 1, 1],
+  ];
+
+  const railWidth = Math.max(0.4, legOffsetX * 2 - 0.2);
+  const railDepth = Math.max(0.4, legOffsetZ * 2 - 0.2);
 
   return (
     <group position={[0, -0.35, 0]}>
-      <mesh position={[0, 0, 0]} castShadow receiveShadow>
-        <boxGeometry args={[tableW, topThickness, tableD]} />
-        <meshStandardMaterial
+      {/* Tampo principal de madeira nogueira com cantos arredondados e chanfro suave */}
+      <mesh geometry={topGeom} position={[0, 0, 0]} castShadow receiveShadow>
+        <meshPhysicalMaterial
           map={textures.map}
           bumpMap={textures.bumpMap}
-          bumpScale={0.025}
+          bumpScale={0.018}
           roughnessMap={textures.roughnessMap}
-          roughness={0.62}
-          metalness={0.04}
+          roughness={0.5}
+          metalness={0.03}
+          clearcoat={0.22}
+          clearcoatRoughness={0.38}
         />
       </mesh>
 
-      <mesh position={[0, -topThickness / 2 - 0.04, 0]} castShadow>
-        <boxGeometry args={[tableW - 0.24, 0.08, tableD - 0.24]} />
-        <meshStandardMaterial color="#18181b" roughness={0.5} metalness={0.55} />
+      {/* Friso fino de latão fosco recuado logo abaixo do tampo */}
+      <mesh geometry={brassTrimGeom} position={[0, -topThickness / 2 - 0.012, 0]}>
+        <meshStandardMaterial color="#b99762" roughness={0.34} metalness={0.82} />
       </mesh>
 
-      {(
-        [
-          [-legOffsetX, -legOffsetZ],
-          [legOffsetX, -legOffsetZ],
-          [-legOffsetX, legOffsetZ],
-          [legOffsetX, legOffsetZ],
-        ] as [number, number][]
-      ).map(([x, z], idx) => (
-        <mesh
+      {/* Saia estrutural recuada em grafite escovado */}
+      <mesh geometry={apronGeom} position={[0, -topThickness / 2 - 0.12, 0]} castShadow>
+        <meshStandardMaterial color="#1b1b20" roughness={0.44} metalness={0.62} />
+      </mesh>
+
+      {/* Travessas estruturais embaixo unindo os pés */}
+      <mesh position={[0, -topThickness / 2 - 0.24, -legOffsetZ + 0.06]} castShadow>
+        <boxGeometry args={[railWidth, 0.075, 0.075]} />
+        <meshStandardMaterial color="#18181d" roughness={0.46} metalness={0.68} />
+      </mesh>
+      <mesh position={[0, -topThickness / 2 - 0.24, legOffsetZ - 0.06]} castShadow>
+        <boxGeometry args={[railWidth, 0.075, 0.075]} />
+        <meshStandardMaterial color="#18181d" roughness={0.46} metalness={0.68} />
+      </mesh>
+      <mesh position={[-legOffsetX + 0.06, -topThickness / 2 - 0.24, 0]} castShadow>
+        <boxGeometry args={[0.075, 0.075, railDepth]} />
+        <meshStandardMaterial color="#18181d" roughness={0.46} metalness={0.68} />
+      </mesh>
+      <mesh position={[legOffsetX - 0.06, -topThickness / 2 - 0.24, 0]} castShadow>
+        <boxGeometry args={[0.075, 0.075, railDepth]} />
+        <meshStandardMaterial color="#18181d" roughness={0.46} metalness={0.68} />
+      </mesh>
+
+      {/* 4 pés cônicos torneados com leve inclinação e ponteira de latão fosco */}
+      {legs.map(([x, z, sx, sz], idx) => (
+        <group
           key={idx}
-          position={[x, -topThickness / 2 - legH / 2, z]}
-          castShadow
-          receiveShadow
+          position={[x, -topThickness / 2 - 0.08, z]}
+          rotation={[sz * splayAngle, 0, -sx * splayAngle]}
         >
-          <boxGeometry args={[0.22, legH, 0.22]} />
-          <meshStandardMaterial color="#16161a" roughness={0.48} metalness={0.6} />
-        </mesh>
+          {/* Colarinho metálico superior */}
+          <mesh position={[0, -0.14, 0]} castShadow>
+            <cylinderGeometry args={[0.175, 0.16, 0.26, 24]} />
+            <meshStandardMaterial color="#1a1a20" roughness={0.42} metalness={0.7} />
+          </mesh>
+
+          {/* Corpo do pé em madeira nogueira escura */}
+          <mesh position={[0, -legH / 2 + 0.04, 0]} castShadow receiveShadow>
+            <cylinderGeometry args={[0.155, 0.095, legH - 0.45, 24]} />
+            <meshPhysicalMaterial
+              color="#3a271c"
+              roughness={0.46}
+              metalness={0.04}
+              clearcoat={0.18}
+              clearcoatRoughness={0.42}
+            />
+          </mesh>
+
+          {/* Ponteira/sapata de latão fosco na base */}
+          <mesh position={[0, -legH + 0.22, 0]} castShadow>
+            <cylinderGeometry args={[0.102, 0.088, 0.36, 24]} />
+            <meshStandardMaterial color="#b99762" roughness={0.3} metalness={0.85} />
+          </mesh>
+        </group>
       ))}
 
       {/* Guia discreta do tabuleiro adaptada à proporção da imagem (sem revelar a imagem) */}
@@ -676,16 +818,17 @@ function SceneContent({
 
       <ContactShadows
         position={[0, -4.7, 0]}
-        opacity={0.48}
-        scale={Math.max(24, tableSize.width * 2)}
-        blur={2.4}
-        far={8}
-        color="#000000"
+        opacity={0.55}
+        scale={Math.max(26, tableSize.width * 2.2)}
+        blur={2.8}
+        far={9}
+        resolution={512}
+        color="#050508"
       />
 
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -4.72, 0]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -4.72, 0]}>
         <planeGeometry args={[80, 80]} />
-        <meshStandardMaterial color="#111115" roughness={0.94} metalness={0.04} />
+        <meshStandardMaterial color="#121216" roughness={0.92} metalness={0.06} />
       </mesh>
 
       <OrbitControls
