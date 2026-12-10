@@ -1,5 +1,5 @@
 import { useEffect, useState, type MutableRefObject } from 'react';
-import { Check, Clock, Copy, Eye, EyeOff, Link2, LogOut, Trophy, X } from 'lucide-react';
+import { Camera, Check, Clock, Copy, Eye, EyeOff, Link2, LogOut, Trophy, X } from 'lucide-react';
 import {
   buildInviteUrl,
   type ChatMessage,
@@ -10,6 +10,7 @@ import {
 } from '../lib/api';
 import { AvatarStack } from './AvatarStack';
 import { MobileJoystick } from './MobileJoystick';
+import { PolaroidModal } from './PolaroidModal';
 import { PuzzleSetupOverlay } from './PuzzleSetupOverlay';
 import { RoomChat } from './RoomChat';
 import type { MoveVector } from './Scene3D';
@@ -65,6 +66,7 @@ export function RoomView({
   const [copied, setCopied] = useState(false);
   const [showCreatedBanner, setShowCreatedBanner] = useState(justCreated);
   const [showPreview, setShowPreview] = useState(false);
+  const [showPolaroid, setShowPolaroid] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
 
   useEffect(() => {
@@ -178,6 +180,18 @@ export function RoomView({
             </div>
           )}
 
+          {puzzle && isCompleted && (
+            <button
+              type="button"
+              className="hud-pill polaroid-trigger-btn"
+              onClick={() => setShowPolaroid(true)}
+              title="Gerar e baixar foto lembrança (Polaroid)"
+            >
+              <Camera size={15} aria-hidden="true" />
+              <span>Foto lembrança</span>
+            </button>
+          )}
+
           <PuzzleSetupOverlay
             roomCode={room.code}
             isHost={currentUser.id === room.creatorId}
@@ -257,6 +271,16 @@ export function RoomView({
           />
         </div>
       </div>
+
+      {puzzle && isCompleted && showPolaroid && (
+        <PolaroidModal
+          room={room}
+          puzzle={puzzle}
+          members={displayMembers}
+          elapsedLabel={formatDuration(elapsedMs)}
+          onClose={() => setShowPolaroid(false)}
+        />
+      )}
     </div>
   );
 }

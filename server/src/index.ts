@@ -600,6 +600,29 @@ io.on('connection', (socket) => {
     });
   });
 
+  // Colisão divertida ("boop") entre bolinhas
+  socket.on(
+    'player:boop',
+    (payload: { targetUserId?: string; dirX?: number; dirZ?: number }) => {
+      if (!currentRoomCode) return;
+      if (
+        typeof payload?.targetUserId !== 'string' ||
+        typeof payload?.dirX !== 'number' ||
+        typeof payload?.dirZ !== 'number'
+      ) {
+        return;
+      }
+      const len = Math.hypot(payload.dirX, payload.dirZ) || 1;
+      socket.to(`room:${currentRoomCode}`).emit('player:boop', {
+        code: currentRoomCode,
+        fromUserId: user.id,
+        targetUserId: payload.targetUserId,
+        dirX: payload.dirX / len,
+        dirZ: payload.dirZ / len,
+      });
+    }
+  );
+
   socket.on('room:leave', () => {
     leaveCurrentRoom();
   });

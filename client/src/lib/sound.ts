@@ -48,6 +48,24 @@ export function playSnapSound(): void {
   osc.stop(now + 0.12);
 }
 
+export function playBoopSound(): void {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(220, now);
+  osc.frequency.exponentialRampToValueAtTime(410, now + 0.055);
+  osc.frequency.exponentialRampToValueAtTime(290, now + 0.13);
+  gain.gain.setValueAtTime(0.085, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.145);
+}
+
 export function playCompleteSound(): void {
   const ctx = getAudioContext();
   if (!ctx) return;

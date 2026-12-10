@@ -4,7 +4,16 @@ import { ContactShadows, OrbitControls } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
 import type { PlayerPosition, PublicPuzzle, User } from '../lib/api';
+import { playBoopSound } from '../lib/sound';
 import { PuzzlePieces3D } from './PuzzlePieces3D';
+
+export interface BoopEvent {
+  id: number;
+  fromUserId: string;
+  targetUserId: string;
+  dirX: number;
+  dirZ: number;
+}
 
 export interface TableSize {
   width: number;
@@ -445,9 +454,10 @@ interface PlayerOrbProps {
   member: User;
   targetPos: PlayerPosition;
   orbWorldPositionsRef: MutableRefObject<Map<string, THREE.Vector3>>;
+  boopPulseRef: MutableRefObject<Map<string, number>>;
 }
 
-function PlayerOrb({ member, targetPos, orbWorldPositionsRef }: PlayerOrbProps) {
+function PlayerOrb({ member, targetPos, orbWorldPositionsRef, boopPulseRef }: PlayerOrbProps) {
   const groupRef = useRef<THREE.Group>(null);
   const meshRef = useRef<THREE.Group>(null);
   const currentPos = useRef(new THREE.Vector3(targetPos.x, 0.48, targetPos.z));
@@ -514,6 +524,21 @@ function PlayerOrb({ member, targetPos, orbWorldPositionsRef }: PlayerOrbProps) 
       );
       currentYaw.current += diff * (1 - Math.exp(-12 * dt));
       meshRef.current.rotation.y = currentYaw.current;
+
+      // Efeito elástico (squash & stretch) quando leva/dá um boop
+      const pulseStart = boopPulseRef.current.get(member.id);
+      if (pulseStart !== undefined) {
+        const elapsed = (performance.now() - pulseStart) / 300;
+        if (elapsed >= 0 && elapsed < 1) {
+          const wave = Math.sin(elapsed * Math.PI * 2.5) * (1 - elapsed);
+          const sy = 1 - wave * 0.28;
+          const sxz = 1 / Math.sqrt(Math.max(0.55, sy));
+          meshRef.current.scale.set(sxz, sy, sxz);
+        } else {
+          meshRef.current.scale.set(1, 1, 1);
+          boopPulseRef.current.delete(member.id);
+        }
+      }
     }
 
     const bob = Math.sin(state.clock.elapsedTime * 2.4 + member.username.length) * 0.05;
@@ -590,16 +615,48 @@ interface CameraMoverProps {
   controlsRef: MutableRefObject<OrbitControlsImpl | null>;
   moveVectorRef: MutableRefObject<MoveVector>;
   tableSize: TableSize;
+  currentUserId: string;
+  orbWorldPositionsRef: MutableRefObject<Map<string, THREE.Vector3>>;
+  boopPulseRef: MutableRefObject<Map<string, number>>;
+  incomingBoop: BoopEvent | null;
   onSelfMove: (pos: PlayerPosition) => void;
+  onBoopPlayer: (targetUserId: string, dirX: number, dirZ: number) => void;
 }
 
-function CameraMover({ controlsRef, moveVectorRef, tableSize, onSelfMove }: CameraMoverProps) {
+function CameraMover({
+  controlsRef,
+  moveVectorRef,
+  tableSize,
+  currentUserId,
+  orbWorldPositionsRef,
+  boopPulseRef,
+  incomingBoop,
+  onSelfMove,
+  onBoopPlayer,
+}: CameraMoverProps) {
   const { camera } = useThree();
   const keysRef = useRef<Set<string>>(new Set());
   const forwardRef = useRef(new THREE.Vector3());
   const rightRef = useRef(new THREE.Vector3());
   const deltaMoveRef = useRef(new THREE.Vector3());
   const lastEmitRef = useRef<{ t: number; x: number; z: number }>({ t: 0, x: 999, z: 999 });
+  const bounceVelRef = useRef<{ x: number; z: number }>({ x: 0, z: 0 });
+  const boopCooldownRef = useRef<Map<string, number>>(new Map());
+  const lastIncomingBoopIdRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (!incomingBoop || incomingBoop.id === lastIncomingBoopIdRef.current) return;
+    lastIncomingBoopIdRef.current = incomingBoop.id;
+    const nowMs = performance.now();
+    boopPulseRef.current.set(incomingBoop.fromUserId, nowMs);
+    boopPulseRef.current.set(incomingBoop.targetUserId, nowMs);
+    if (incomingBoop.targetUserId === currentUserId) {
+      bounceVelRef.current.x += incomingBoop.dirX * 6.8;
+      bounceVelRef.current.z += incomingBoop.dirZ * 6.8;
+      boopCooldownRef.current.set(incomingBoop.fromUserId, nowMs);
+      playBoopSound();
+    }
+  }, [incomingBoop, currentUserId, boopPulseRef]);
 
   useEffect(() => {
     const isTypingTarget = (target: EventTarget | null) => {
@@ -656,6 +713,10 @@ function CameraMover({ controlsRef, moveVectorRef, tableSize, onSelfMove }: Came
     if (keys.has('KeyW') || keys.has('ArrowUp')) inputY += 1;
     if (keys.has('KeyS') || keys.has('ArrowDown')) inputY -= 1;
 
+    const dt = Math.min(delta, 0.05);
+    let moveX = 0;
+    let moveZ = 0;
+
     if (Math.abs(inputX) >= 0.01 || Math.abs(inputY) >= 0.01) {
       const len = Math.hypot(inputX, inputY);
       if (len > 1) {
@@ -673,16 +734,58 @@ function CameraMover({ controlsRef, moveVectorRef, tableSize, onSelfMove }: Came
 
       rightRef.current.crossVectors(forwardRef.current, camera.up).normalize();
 
-      const speed = 7.4 * Math.min(delta, 0.05);
+      const speed = 7.4 * dt;
       deltaMoveRef.current
         .set(0, 0, 0)
         .addScaledVector(rightRef.current, inputX * speed)
         .addScaledVector(forwardRef.current, inputY * speed);
 
+      moveX += deltaMoveRef.current.x;
+      moveZ += deltaMoveRef.current.z;
+    }
+
+    // Detecta colisão amigável ("boop") com outras bolinhas na mesa
+    const nowMs = performance.now();
+    const myX = controls.target.x;
+    const myZ = controls.target.z;
+    orbWorldPositionsRef.current.forEach((otherPos, otherId) => {
+      if (otherId === currentUserId) return;
+      const dx = myX - otherPos.x;
+      const dz = myZ - otherPos.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.46) {
+        const lastBoop = boopCooldownRef.current.get(otherId) ?? 0;
+        if (nowMs - lastBoop > 380) {
+          boopCooldownRef.current.set(otherId, nowMs);
+          const nx = dist > 0.001 ? dx / dist : Math.cos(nowMs * 0.01);
+          const nz = dist > 0.001 ? dz / dist : Math.sin(nowMs * 0.01);
+          bounceVelRef.current.x += nx * 5.8;
+          bounceVelRef.current.z += nz * 5.8;
+          boopPulseRef.current.set(currentUserId, nowMs);
+          boopPulseRef.current.set(otherId, nowMs);
+          playBoopSound();
+          onBoopPlayer(otherId, -nx, -nz);
+        }
+      }
+    });
+
+    // Aplica velocidade elástica do boop com amortecimento suave
+    if (Math.hypot(bounceVelRef.current.x, bounceVelRef.current.z) > 0.05) {
+      moveX += bounceVelRef.current.x * dt;
+      moveZ += bounceVelRef.current.z * dt;
+      const decay = Math.exp(-9.5 * dt);
+      bounceVelRef.current.x *= decay;
+      bounceVelRef.current.z *= decay;
+    } else {
+      bounceVelRef.current.x = 0;
+      bounceVelRef.current.z = 0;
+    }
+
+    if (Math.abs(moveX) > 0.0001 || Math.abs(moveZ) > 0.0001) {
       const maxX = tableSize.width * 0.85;
       const maxZ = tableSize.depth * 0.85;
-      const nextTargetX = THREE.MathUtils.clamp(controls.target.x + deltaMoveRef.current.x, -maxX, maxX);
-      const nextTargetZ = THREE.MathUtils.clamp(controls.target.z + deltaMoveRef.current.z, -maxZ, maxZ);
+      const nextTargetX = THREE.MathUtils.clamp(controls.target.x + moveX, -maxX, maxX);
+      const nextTargetZ = THREE.MathUtils.clamp(controls.target.z + moveZ, -maxZ, maxZ);
 
       const appliedX = nextTargetX - controls.target.x;
       const appliedZ = nextTargetZ - controls.target.z;
@@ -719,7 +822,10 @@ interface SceneContentProps {
   onGrabPiece: (pieceId: number) => void;
   onMovePiece: (pieceId: number, x: number, z: number) => void;
   onDropPiece: (pieceId: number, x: number, z: number) => void;
+  incomingBoop: BoopEvent | null;
+  onBoopPlayer: (targetUserId: string, dirX: number, dirZ: number) => void;
   orbWorldPositionsRef: MutableRefObject<Map<string, THREE.Vector3>>;
+  boopPulseRef: MutableRefObject<Map<string, number>>;
   labelDomRefs: MutableRefObject<Map<string, HTMLDivElement>>;
 }
 
@@ -734,7 +840,10 @@ function SceneContent({
   onGrabPiece,
   onMovePiece,
   onDropPiece,
+  incomingBoop,
+  onBoopPlayer,
   orbWorldPositionsRef,
+  boopPulseRef,
   labelDomRefs,
 }: SceneContentProps) {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
@@ -807,6 +916,7 @@ function SceneContent({
             member={member}
             targetPos={pos}
             orbWorldPositionsRef={orbWorldPositionsRef}
+            boopPulseRef={boopPulseRef}
           />
         );
       })}
@@ -850,7 +960,12 @@ function SceneContent({
         controlsRef={controlsRef}
         moveVectorRef={moveVectorRef}
         tableSize={tableSize}
+        currentUserId={currentUserId}
+        orbWorldPositionsRef={orbWorldPositionsRef}
+        boopPulseRef={boopPulseRef}
+        incomingBoop={incomingBoop}
         onSelfMove={onSelfMove}
+        onBoopPlayer={onBoopPlayer}
       />
     </>
   );
@@ -869,10 +984,13 @@ export interface Scene3DProps {
   onGrabPiece: (pieceId: number) => void;
   onMovePiece: (pieceId: number, x: number, z: number) => void;
   onDropPiece: (pieceId: number, x: number, z: number) => void;
+  incomingBoop: BoopEvent | null;
+  onBoopPlayer: (targetUserId: string, dirX: number, dirZ: number) => void;
 }
 
 export function Scene3D(props: Scene3DProps) {
   const orbWorldPositionsRef = useRef<Map<string, THREE.Vector3>>(new Map());
+  const boopPulseRef = useRef<Map<string, number>>(new Map());
   const labelDomRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
   return (
@@ -894,7 +1012,10 @@ export function Scene3D(props: Scene3DProps) {
             onGrabPiece={props.onGrabPiece}
             onMovePiece={props.onMovePiece}
             onDropPiece={props.onDropPiece}
+            incomingBoop={props.incomingBoop}
+            onBoopPlayer={props.onBoopPlayer}
             orbWorldPositionsRef={orbWorldPositionsRef}
+            boopPulseRef={boopPulseRef}
             labelDomRefs={labelDomRefs}
           />
         </Canvas>

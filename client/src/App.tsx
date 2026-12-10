@@ -14,7 +14,12 @@ import {
 } from './lib/api';
 import { connectSocket, disconnectSocket, getSocket } from './lib/socket';
 import { playCompleteSound, playSnapSound } from './lib/sound';
-import { Scene3D, type MoveVector, type SpeechBubbleState } from './components/Scene3D';
+import {
+  Scene3D,
+  type BoopEvent,
+  type MoveVector,
+  type SpeechBubbleState,
+} from './components/Scene3D';
 import { StudioBackdrop } from './components/StudioBackdrop';
 import { AuthView } from './components/AuthView';
 import { LobbyView } from './components/LobbyView';
@@ -40,6 +45,7 @@ export function App() {
   const [playerPositions, setPlayerPositions] = useState<Record<string, PlayerPosition>>({});
   const [speechBubbles, setSpeechBubbles] = useState<Record<string, SpeechBubbleState>>({});
   const [typingUsers, setTypingUsers] = useState<Record<string, boolean>>({});
+  const [incomingBoop, setIncomingBoop] = useState<BoopEvent | null>(null);
   const [pendingInvite, setPendingInvite] = useState<string | null>(() =>
     parseInviteFromLocation()
   );
@@ -155,6 +161,24 @@ export function App() {
     const handleChatTyping = (payload: { code: string; userId: string; typing: boolean }) => {
       if (activeRoomRef.current?.code === payload.code) {
         setUserTyping(payload.userId, payload.typing);
+      }
+    };
+
+    const handlePlayerBoop = (payload: {
+      code: string;
+      fromUserId: string;
+      targetUserId: string;
+      dirX: number;
+      dirZ: number;
+    }) => {
+      if (activeRoomRef.current?.code === payload.code) {
+        setIncomingBoop({
+          id: Date.now() + Math.random(),
+          fromUserId: payload.fromUserId,
+          targetUserId: payload.targetUserId,
+          dirX: payload.dirX,
+          dirZ: payload.dirZ,
+        });
       }
     };
 
@@ -313,6 +337,7 @@ export function App() {
     socket.on('room:members', handleMembers);
     socket.on('chat:message', handleChatMessage);
     socket.on('chat:typing', handleChatTyping);
+    socket.on('player:boop', handlePlayerBoop);
     socket.on('player:moved', handlePlayerMoved);
     socket.on('puzzle:proposal', handleProposal);
     socket.on('puzzle:approved', handleApproved);
@@ -328,6 +353,7 @@ export function App() {
       socket.off('room:members', handleMembers);
       socket.off('chat:message', handleChatMessage);
       socket.off('chat:typing', handleChatTyping);
+      socket.off('player:boop', handlePlayerBoop);
       socket.off('player:moved', handlePlayerMoved);
       socket.off('puzzle:proposal', handleProposal);
       socket.off('puzzle:approved', handleApproved);
@@ -495,6 +521,12 @@ export function App() {
     socket.emit('chat:typing', { typing });
   }, []);
 
+  const handleBoopPlayer = useCallback((targetUserId: string, dirX: number, dirZ: number) => {
+    const socket = getSocket();
+    if (!socket?.connected) return;
+    socket.emit('player:boop', { targetUserId, dirX, dirZ });
+  }, []);
+
   const handleLeaveRoom = () => {
     const socket = getSocket();
     socket?.emit('room:leave');
@@ -557,6 +589,8 @@ export function App() {
           onGrabPiece={handleGrabPiece}
           onMovePiece={handleMovePiece}
           onDropPiece={handleDropPiece}
+          incomingBoop={incomingBoop}
+          onBoopPlayer={handleBoopPlayer}
         />
       ) : (
         <StudioBackdrop />
