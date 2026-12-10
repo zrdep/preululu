@@ -39,6 +39,7 @@ export function App() {
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [playerPositions, setPlayerPositions] = useState<Record<string, PlayerPosition>>({});
   const [speechBubbles, setSpeechBubbles] = useState<Record<string, SpeechBubbleState>>({});
+  const [typingUsers, setTypingUsers] = useState<Record<string, boolean>>({});
   const [pendingInvite, setPendingInvite] = useState<string | null>(() =>
     parseInviteFromLocation()
   );
@@ -48,6 +49,7 @@ export function App() {
 
   const moveVectorRef = useRef<MoveVector>({ x: 0, y: 0 });
   const speechTimersRef = useRef<Map<string, number>>(new Map());
+  const typingTimersRef = useRef<Map<string, number>>(new Map());
   const noticeTimerRef = useRef<number | null>(null);
 
   const flashNotice = useCallback((text: string) => {
@@ -73,6 +75,36 @@ export function App() {
       speechTimersRef.current.delete(userId);
     }, 10_000);
     speechTimersRef.current.set(userId, timer);
+  }, []);
+
+  const setUserTyping = useCallback((userId: string, typing: boolean) => {
+    const existing = typingTimersRef.current.get(userId);
+    if (existing) {
+      window.clearTimeout(existing);
+      typingTimersRef.current.delete(userId);
+    }
+
+    if (!typing) {
+      setTypingUsers((prev) => {
+        if (!prev[userId]) return prev;
+        const copy = { ...prev };
+        delete copy[userId];
+        return copy;
+      });
+      return;
+    }
+
+    setTypingUsers((prev) => (prev[userId] ? prev : { ...prev, [userId]: true }));
+    const timer = window.setTimeout(() => {
+      setTypingUsers((prev) => {
+        if (!prev[userId]) return prev;
+        const copy = { ...prev };
+        delete copy[userId];
+        return copy;
+      });
+      typingTimersRef.current.delete(userId);
+    }, 5000);
+    typingTimersRef.current.set(userId, timer);
   }, []);
 
   // Restaura sessão salva ao abrir o site
@@ -115,7 +147,14 @@ export function App() {
     const handleChatMessage = (payload: { code: string; message: ChatMessage }) => {
       if (activeRoomRef.current?.code === payload.code) {
         setMessages((prev) => [...prev, payload.message]);
+        setUserTyping(payload.message.user.id, false);
         showSpeechBubble(payload.message.user.id, payload.message.id, payload.message.text);
+      }
+    };
+
+    const handleChatTyping = (payload: { code: string; userId: string; typing: boolean }) => {
+      if (activeRoomRef.current?.code === payload.code) {
+        setUserTyping(payload.userId, payload.typing);
       }
     };
 
@@ -236,6 +275,7 @@ export function App() {
         setProposal(null);
         setPlayerPositions({});
         setSpeechBubbles({});
+        setTypingUsers({});
         setPendingInvite(null);
         window.history.replaceState(null, '', '/');
         flashNotice(payload.reason || 'O líder saiu da sala.');
@@ -272,6 +312,7 @@ export function App() {
 
     socket.on('room:members', handleMembers);
     socket.on('chat:message', handleChatMessage);
+    socket.on('chat:typing', handleChatTyping);
     socket.on('player:moved', handlePlayerMoved);
     socket.on('puzzle:proposal', handleProposal);
     socket.on('puzzle:approved', handleApproved);
@@ -286,6 +327,7 @@ export function App() {
     return () => {
       socket.off('room:members', handleMembers);
       socket.off('chat:message', handleChatMessage);
+      socket.off('chat:typing', handleChatTyping);
       socket.off('player:moved', handlePlayerMoved);
       socket.off('puzzle:proposal', handleProposal);
       socket.off('puzzle:approved', handleApproved);
@@ -298,7 +340,7 @@ export function App() {
       socket.off('connect', handleConnect);
       disconnectSocket();
     };
-  }, [token, user, showSpeechBubble, flashNotice]);
+  }, [token, user, showSpeechBubble, setUserTyping, flashNotice]);
 
   // Se o usuário já estiver logado (ou acabou de logar) e chegou por um link de convite, entra direto
   useEffect(() => {
@@ -331,6 +373,7 @@ export function App() {
     setPieceHolds({});
     setPlayerPositions({});
     setSpeechBubbles({});
+    setTypingUsers({});
     window.history.replaceState(null, '', `/sala/${room.code}`);
 
     const socket = getSocket();
@@ -446,6 +489,12 @@ export function App() {
     socket.emit('chat:send', { text });
   };
 
+  const handleTypingChange = useCallback((typing: boolean) => {
+    const socket = getSocket();
+    if (!socket?.connected) return;
+    socket.emit('chat:typing', { typing });
+  }, []);
+
   const handleLeaveRoom = () => {
     const socket = getSocket();
     socket?.emit('room:leave');
@@ -459,6 +508,7 @@ export function App() {
     setPieceHolds({});
     setPlayerPositions({});
     setSpeechBubbles({});
+    setTypingUsers({});
     setPendingInvite(null);
     window.history.replaceState(null, '', '/');
   };
@@ -484,6 +534,7 @@ export function App() {
     setPieceHolds({});
     setPlayerPositions({});
     setSpeechBubbles({});
+    setTypingUsers({});
     setPendingInvite(null);
     window.history.replaceState(null, '', '/');
   };
@@ -500,6 +551,7 @@ export function App() {
           holds={pieceHolds}
           playerPositions={playerPositions}
           speechBubbles={speechBubbles}
+          typingUsers={typingUsers}
           moveVectorRef={moveVectorRef}
           onSelfMove={handleSelfMove}
           onGrabPiece={handleGrabPiece}
@@ -535,6 +587,7 @@ export function App() {
             onProposePuzzle={handleProposePuzzle}
             onVoteProposal={handleVoteProposal}
             onSendMessage={handleSendMessage}
+            onTypingChange={handleTypingChange}
             onLeaveRoom={handleLeaveRoom}
           />
         ) : (

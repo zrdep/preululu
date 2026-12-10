@@ -304,6 +304,7 @@ io.on('connection', (socket) => {
     }
 
     io.to(`room:${code}`).emit('room:members', { code, members });
+    io.to(`room:${code}`).emit('chat:typing', { code, userId: user.id, typing: false });
 
     // Se alguém saiu e os restantes já tinham aprovado a proposta, aprova automaticamente
     const pending = getRoomProposal(code);
@@ -351,6 +352,7 @@ io.on('connection', (socket) => {
       const holds = getRoomPieceHolds(code);
 
       io.to(`room:${code}`).emit('room:members', { code, members });
+    io.to(`room:${code}`).emit('chat:typing', { code, userId: user.id, typing: false });
       callback?.({ ok: true, members, messages, puzzle, proposal, positions, holds });
     }
   );
@@ -575,6 +577,11 @@ io.on('connection', (socket) => {
       }
       const cleanText = raw.slice(0, 200);
       const message = addRoomMessage(currentRoomCode, user, cleanText);
+      io.to(`room:${currentRoomCode}`).emit('chat:typing', {
+        code: currentRoomCode,
+        userId: user.id,
+        typing: false,
+      });
       io.to(`room:${currentRoomCode}`).emit('chat:message', {
         code: currentRoomCode,
         message,
@@ -582,6 +589,16 @@ io.on('connection', (socket) => {
       callback?.({ ok: true });
     }
   );
+
+  // Indicador de "digitando..." em tempo real
+  socket.on('chat:typing', (payload: { typing?: boolean }) => {
+    if (!currentRoomCode) return;
+    io.to(`room:${currentRoomCode}`).emit('chat:typing', {
+      code: currentRoomCode,
+      userId: user.id,
+      typing: Boolean(payload?.typing),
+    });
+  });
 
   socket.on('room:leave', () => {
     leaveCurrentRoom();

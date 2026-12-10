@@ -33,6 +33,7 @@ interface RoomViewProps {
   }) => void;
   onVoteProposal: (proposalId: string, approve: boolean) => void;
   onSendMessage: (text: string) => void;
+  onTypingChange: (typing: boolean) => void;
   onLeaveRoom: () => void;
 }
 
@@ -58,6 +59,7 @@ export function RoomView({
   onProposePuzzle,
   onVoteProposal,
   onSendMessage,
+  onTypingChange,
   onLeaveRoom,
 }: RoomViewProps) {
   const [copied, setCopied] = useState(false);
@@ -251,6 +253,7 @@ export function RoomView({
             messages={messages}
             currentUser={currentUser}
             onSendMessage={onSendMessage}
+            onTypingChange={onTypingChange}
           />
         </div>
       </div>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { MessageSquare, Send, X } from 'lucide-react';
 import type { ChatMessage, User } from '../lib/api';
 
@@ -6,6 +6,7 @@ interface RoomChatProps {
   messages: ChatMessage[];
   currentUser: User;
   onSendMessage: (text: string) => void;
+  onTypingChange: (typing: boolean) => void;
 }
 
 function formatTime(ts: number): string {
@@ -15,15 +16,48 @@ function formatTime(ts: number): string {
   });
 }
 
-export function RoomChat({ messages, currentUser, onSendMessage }: RoomChatProps) {
+export function RoomChat({ messages, currentUser, onSendMessage, onTypingChange }: RoomChatProps) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
   const [unreadCount, setUnreadCount] = useState(0);
   const [toastMsg, setToastMsg] = useState<ChatMessage | null>(null);
 
   const listEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const seenCountRef = useRef(messages.length);
   const toastTimerRef = useRef<number | null>(null);
+  const typingStopTimerRef = useRef<number | null>(null);
+  const isTypingRef = useRef(false);
+  const lastTypingPingRef = useRef(0);
+  const openedByHotkeyRef = useRef(false);
+
+  const stopTyping = useCallback(() => {
+    if (typingStopTimerRef.current) {
+      window.clearTimeout(typingStopTimerRef.current);
+      typingStopTimerRef.current = null;
+    }
+    if (isTypingRef.current) {
+      isTypingRef.current = false;
+      onTypingChange(false);
+    }
+  }, [onTypingChange]);
+
+  const notifyTypingActivity = useCallback(() => {
+    const now = Date.now();
+    if (!isTypingRef.current || now - lastTypingPingRef.current > 2400) {
+      isTypingRef.current = true;
+      lastTypingPingRef.current = now;
+      onTypingChange(true);
+    }
+    if (typingStopTimerRef.current) {
+      window.clearTimeout(typingStopTimerRef.current);
+    }
+    typingStopTimerRef.current = window.setTimeout(() => {
+      isTypingRef.current = false;
+      typingStopTimerRef.current = null;
+      onTypingChange(false);
+    }, 2600);
+  }, [onTypingChange]);
 
   // Detecta novas mensagens chegando
   useEffect(() => {
@@ -57,24 +91,98 @@ export function RoomChat({ messages, currentUser, onSendMessage }: RoomChatProps
     if (open) {
       setUnreadCount(0);
       setToastMsg(null);
+      const shouldFocus =
+        openedByHotkeyRef.current || !window.matchMedia('(pointer: coarse)').matches;
       window.setTimeout(() => {
         listEndRef.current?.scrollIntoView({ behavior: 'auto' });
+        if (shouldFocus) {
+          inputRef.current?.focus();
+        }
       }, 30);
+    } else {
+      openedByHotkeyRef.current = false;
+      stopTyping();
     }
+  }, [open, stopTyping]);
+
+  // Atalho no PC: Enter abre o chat e foca o campo; Escape fecha
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && open) {
+        e.preventDefault();
+        setOpen(false);
+        return;
+      }
+
+      if (
+        e.key !== 'Enter' ||
+        e.repeat ||
+        e.ctrlKey ||
+        e.altKey ||
+        e.metaKey ||
+        e.shiftKey
+      ) {
+        return;
+      }
+
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (
+        target &&
+        (tag === 'INPUT' ||
+          tag === 'TEXTAREA' ||
+          tag === 'SELECT' ||
+          tag === 'BUTTON' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      e.preventDefault();
+      if (!open) {
+        openedByHotkeyRef.current = true;
+        setOpen(true);
+      } else {
+        inputRef.current?.focus();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [open]);
 
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      stopTyping();
     };
-  }, []);
+  }, [stopTyping]);
+
+  const handleTextChange = (next: string) => {
+    const clipped = next.slice(0, 200);
+    setText(clipped);
+    if (clipped.trim().length > 0) {
+      notifyTypingActivity();
+    } else {
+      stopTyping();
+    }
+  };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const clean = text.trim();
-    if (!clean) return;
+    if (!clean) {
+      if (openedByHotkeyRef.current) {
+        setOpen(false);
+      }
+      return;
+    }
+    stopTyping();
     onSendMessage(clean);
     setText('');
+    if (openedByHotkeyRef.current) {
+      setOpen(false);
+    }
   };
 
   return (
@@ -156,11 +264,12 @@ export function RoomChat({ messages, currentUser, onSendMessage }: RoomChatProps
           <form className="chat-form" onSubmit={handleSubmit}>
             <div className="chat-input-wrap">
               <input
+                ref={inputRef}
                 type="text"
                 className="input chat-input"
                 placeholder="Escreva uma mensagem..."
                 value={text}
-                onChange={(e) => setText(e.target.value.slice(0, 200))}
+                onChange={(e) => handleTextChange(e.target.value)}
                 maxLength={200}
                 autoComplete="off"
                 aria-label="Mensagem do chat"

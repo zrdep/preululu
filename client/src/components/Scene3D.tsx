@@ -720,6 +720,7 @@ export interface Scene3DProps {
   holds: Record<number, string>;
   playerPositions: Record<string, PlayerPosition>;
   speechBubbles: Record<string, SpeechBubbleState>;
+  typingUsers: Record<string, boolean>;
   moveVectorRef: MutableRefObject<MoveVector>;
   onSelfMove: (pos: PlayerPosition) => void;
   onGrabPiece: (pieceId: number) => void;
@@ -761,6 +762,7 @@ export function Scene3D(props: Scene3DProps) {
         {props.members.map((member) => {
           const isSelf = member.id === props.currentUserId;
           const speech = props.speechBubbles[member.id];
+          const isTyping = Boolean(props.typingUsers[member.id]);
           return (
             <div
               key={member.id}
@@ -777,6 +779,15 @@ export function Scene3D(props: Scene3DProps) {
                 {speech && (
                   <div key={speech.id} className="speech-bubble-3d">
                     {speech.text}
+                  </div>
+                )}
+                {isTyping && (
+                  <div className="speech-bubble-3d typing-bubble-3d" aria-label="Digitando">
+                    <span className="typing-dots">
+                      <span className="typing-dot" />
+                      <span className="typing-dot" />
+                      <span className="typing-dot" />
+                    </span>
                   </div>
                 )}
                 <div className="player-tag-3d">
