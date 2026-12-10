@@ -215,11 +215,19 @@ app.post('/api/rooms/:code/upload', requireAuth, (req: AuthRequest, res: Respons
   }
 });
 
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true });
+});
+
 // Serve built client in production if present
 const clientDist = path.resolve(__dirname, '..', '..', 'client', 'dist');
 if (fs.existsSync(clientDist)) {
   app.use(express.static(clientDist));
-  app.get('/{*splat}', (_req, res) => {
+  app.get('/{*splat}', (req, res) => {
+    if (req.path.startsWith('/api/')) {
+      res.status(404).json({ error: 'Rota não encontrada.' });
+      return;
+    }
     res.sendFile(path.join(clientDist, 'index.html'));
   });
 }
